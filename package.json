@@ -1,0 +1,21 @@
+{
+  "name": "hevy-workit",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "spike:login": "tsx spike/login.ts",
+    "spike:snapshot": "tsx spike/snapshot.ts",
+    "spike:check-a": "tsx spike/check-a.ts",
+    "spike:notes": "tsx spike/notes.ts",
+    "spike:slot": "tsx spike/slot.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
