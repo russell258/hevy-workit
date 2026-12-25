@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/routine_folders",
+    "body": {
+      "routine_folder": {
+        "title": "🎯 Challenges"
+      }
+    }
+  },
+  "status": 201,
+  "body": {
+    "routine_folder": {
+      "id": 4453895,
+      "index": 0,
+      "title": "🎯 Challenges",
+      "updated_at": "2026-12-25T08:15:10.895Z",
+      "created_at": "2026-12-25T08:15:10.895Z"
+    }
+  }
+}

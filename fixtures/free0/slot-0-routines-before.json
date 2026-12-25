@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/routines?page=1&pageSize=10"
+  },
+  "status": 200,
+  "body": {
+    "page": 1,
+    "page_count": 1,
+    "routines": []
+  }
+}

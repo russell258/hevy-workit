@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/workouts?page=1&pageSize=5"
+  },
+  "status": 200,
+  "body": {
+    "page": 1,
+    "page_count": 1,
+    "workouts": [
+      {
+        "id": "b08404a8-dfa4-496c-a14b-8e5713a80ad6",
+        "title": "🎯 Spike: Squat Dare · due Tue",
+        "routine_id": "29992aeb-30e9-4578-8be0-0992bcc0048d",
+        "description": "",
+        "start_time": "2026-12-25T08:32:08+00:00",
+        "end_time": "2026-12-25T09:01:24+00:00",
+        "updated_at": "2026-12-25T09:01:22.981Z",
+        "created_at": "2026-12-25T09:01:22.981Z",
+        "media": [],
+        "exercises": [
+          {
+            "index": 0,
+            "title": "Squat (Barbell)",
+            "notes": null,
+            "pinned_notes": [],
+            "exercise_template_id": "D04AC939",
+            "superset_id": null,
+            "sets": [
+              {
+                "index": 0,
+                "type": "normal",
+                "weight_kg": 20,
+                "reps": 5,
+                "distance_meters": null,
+                "duration_seconds": null,
+                "rpe": null,
+                "custom_metric": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

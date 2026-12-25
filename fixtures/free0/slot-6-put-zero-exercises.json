@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/v1/routines/29992aeb-30e9-4578-8be0-0992bcc0048d",
+    "body": {
+      "routine": {
+        "title": "✅ Done · idle",
+        "notes": "No active challenge",
+        "exercises": []
+      }
+    }
+  },
+  "status": 400,
+  "body": {
+    "error": "Array must contain at least 1 element(s)"
+  }
+}
