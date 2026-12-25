@@ -1,0 +1,88 @@
+# Handoff from the claude.ai planning chat (20–25 Dec 2026)
+
+Claude Code can't read the planning conversation, so this file carries its context.
+**CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
+
+## Where we are (updated 25 Dec 2026, end of session 1)
+**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Next: Phase 1** (skeleton server + Postgres + deploy).
+
+**Repo state**
+- `spike/`: throwaway Phase 0 scripts (TypeScript, run with `tsx`). Not app code; Phase 1 starts the real app in `src/`. The spike can stay for reference.
+  - `lib.ts`: loads `.env`, redacts secrets, stores tokens in `.secrets/`, `api()` helper.
+  - `login.ts`: OAuth login on `http://localhost:3000/auth/hevy/callback` → `.secrets/tokens-<label>.json`.
+  - `snapshot.ts`: read-only GETs → `fixtures/<label>/`.
+  - `check-a.ts` (routine limit), `notes.ts` (pinned notes list/create/cleanup), `slot.ts` (b/c/d).
+  - Run as `npm run spike:<name> -- <label> [args]`; set `$env:SPIKE_NO_OPEN='1'` to stop login opening a browser tab.
+- `fixtures/free0/`: committed (test account). `fixtures/free4/` and the two phone screenshots are **gitignored** (the owner's real account) and stay on the original machine only.
+- Git: `main`, first commits made 25 Dec; the owner pushes.
+
+**Moving to another machine (no Docker there)**
+1. Clone, then `npm install`.
+2. Recreate `.env` from `.env.example`. ⚠️ The Hevy client secret currently lives only in `.env` on the first machine: copy it to a password manager first.
+3. `.secrets/` (tokens) doesn't transfer: re-run `npm run spike:login -- <label>` if you need the spike. Tokens last 1 h anyway.
+4. Postgres without Docker: use **Railway's Postgres** (the same one prod will use, or a second "dev" database in the project) or a free Neon database, and put its URL in `DATABASE_URL`.
+
+**Phase 1 plan (next session)**
+1. Owner: buy the domain; create a Railway account; create the GitHub repo and push `main`.
+2. Claude: `src/` Hono server with `/health`, Drizzle + Postgres config, first migration (`users`, `oauth_tokens`), `npm run dev`/`build`/`start` scripts, Railway config.
+3. Owner + Claude: Railway project from the GitHub repo + Postgres plugin; set env vars; custom domain `app.<domain>` (CNAME at the registrar); check `https://app.<domain>/health`.
+4. Then in the Hevy developer portal add the prod redirect `https://app.<domain>/auth/hevy/callback`. The webhook URL waits until Phase 3 has a working `/webhooks/hevy`.
+
+**Decisions made this session**
+- Path C: always add our pinned note next to the user's (notes stack); never edit or delete a note we didn't create.
+- App name in the Hevy portal: avoid "Hevy" in the name (endorsement rule); check what was actually entered before the review submission.
+
+## Why the design looks the way it does
+- **Our own PWA, not a Hevy plugin.** Hevy has no plugin surface. Users connect via OAuth (disconnect in Hevy → "Apps and AI plugins"). Native apps were rejected because App Store review and TestFlight for judges won't fit before 16 Jan.
+- **No Hevy push or messaging API exists.** That's why we built our own notifications. Telegram was rejected (not everyone has it). The channels are Web Push + email + an in-app inbox.
+- **No "start a live/empty workout" API.** `POST /v1/workouts` only saves finished workouts. The routine slot is how we pre-fill a workout.
+- **Free accounts are capped at 4 routines** (the API returns 403 `routine-limit-exceeded`), and there's no DELETE for routines. So:
+  - **Path A:** one reusable "challenge slot" routine, updated with `PUT` for each challenge. Costs 1 slot.
+  - **Path C:** for users at 4/4 or who opt out. Pinned notes show the targets inside Hevy, plus an "I'm starting" tap in our app for matching. Costs 0 slots.
+  - Chosen automatically per recipient; the user can override.
+- **Logging workouts inside our app (option D) was rejected.** It rebuilds Hevy's logger (a non-goal) and judges may see it as competing with Hevy.
+- **Scopes are chosen generously** (`read-workout`, `modify-routine`, `modify-exercise`, `read-profile`) so a scope change doesn't force a re-review and re-consent. Left out: `modify-workout` (unused, alarming to users) and body measurements (GDPR health data).
+- **One active challenge per recipient, the rest queued.** The due date counts from activation, so queued challenges don't expire unseen.
+- **Fuzzy "fallback" matching was dropped.** Path A matches exactly on `routine_id`. Path C matches only inside a window the user opens explicitly.
+- **Positioning:** friends, couples and gym partners. Not coaches, because that overlaps Hevy Coach, Hevy's own paid product.
+- **Competition angle:**
+  - Likely main category: Best Utility. Or Funniest Idea if it leans playful; decide before polishing.
+  - Two-sided invites grow connected accounts (the Community Choice prize).
+  - The submission should note that the routine limit is the only friction, and that if challenge routines didn't count (like program routines), the flow would be one tap for everyone.
+  - The demo sender account exists so a single judge can test the full loop alone.
+
+## Open questions (answer before or while building)
+1. Hevy Discord: is a sender seeing a completion summary (with recipient consent + a stop-sharing option) fine under Developer Terms clause 5?
+2. Hevy Discord: is creating and deleting pinned notes on a user's exercise templates acceptable?
+3. Phase 0 checks (a)–(g) in CLAUDE.md, especially:
+   - (b) PUT keeps the routine id
+   - (d) a workout started after a PUT carries the routine_id
+   - (e) pinned notes show during an ad-hoc workout
+   - (f) whether pinned notes replace or stack with existing ones
+
+   If (b) or (d) fails → rethink Path A. If (e) fails → Path C becomes "I'm starting" only.
+
+   **✅ Answered 25 Dec: all pass except (c) (zero-exercise routines are rejected, so we use the planned "✅ Done" idle title). Notes stack. Details in CLAUDE.md Phase 0.**
+4. Main award category: Utility or Funniest Idea?
+
+## Setup status (tick as you go)
+- [ ] Domain bought: `__________`
+- [ ] Railway project + Postgres + service on `app.<domain>`
+- [x] Hevy OAuth app created (25 Dec); client id/secret in local `.env`
+  - [x] Redirect (local, accepted): `http://localhost:3000/auth/hevy/callback`
+  - [ ] Redirect (prod, add once domain exists): `https://app.<domain>/auth/hevy/callback`
+  - [ ] Webhook URL left blank until Phase 1 deploy (localhost unreachable; failures get the URL removed)
+  - Webhook: `https://app.<domain>/webhooks/hevy`
+  - Privacy: `https://app.<domain>/privacy`
+- [ ] Resend account + domain DNS verified
+- [ ] Test accounts: sender / free <4 routines / free at 4 routines / demo sender (4 of 10 pre-review slots)
+  - [x] free at 4/4: `duckie258` (the user's real account), connected 25 Dec
+  - [x] free <4: `vibetrainer` (test account; now has the `🎯 Challenges` folder + 1 slot routine), connected 25 Dec
+- [ ] Discord questions asked (answers recorded in CLAUDE.md)
+- [ ] `.env` filled in locally (never committed)
+
+## Key dates
+- Mid-week of 5 Jan: apply for Hevy review
+- 15 Jan: submit (deadline 16 Jan 23:59 PST = 17 Jan 15:59 SGT)
+- 19 Jan 23:59 PST: Community Choice connection count
+- 20 Jan: winners announced

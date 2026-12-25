@@ -1,0 +1,31 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.config.txt
+env.config*
+.secrets/
+.claude/settings.local.json
+
+# Personal data: the owner's real Hevy account (name, workouts) and phone screenshots.
+# Kept locally as Phase 0 evidence; summarised in CLAUDE.md. fixtures/free0 is a test account.
+fixtures/free4/
+/*.jpg
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
