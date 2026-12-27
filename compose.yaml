@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hevy
+      POSTGRES_PASSWORD: hevy
+      POSTGRES_DB: hevy
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hevy"]
+      interval: 1s
+      retries: 30
+
+volumes:
+  db:

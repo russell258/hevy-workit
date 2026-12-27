@@ -162,7 +162,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 9. **Submit:** apply for Hevy review around 5 Jan; Typeform by 15 Jan.
 
 ## Working rules for Claude
-- **Working with the owner:** Windows; give commands for them to run in **PowerShell** syntax (quote paths: the repo path has a space). Work in **small, reviewable steps** and check in between them. Commit only when asked; **the owner does all pushes**. Branch: `main`.
+- **Working with the owner:** two machines. **macOS** (zsh, Docker available: `docker compose up -d --wait` for local Postgres) and **Windows** (no Docker; use **PowerShell** syntax and quote paths: the repo path has a space). Check the platform before giving commands. Work in **small, reviewable steps** and check in between them. Commit only when asked; **the owner does all pushes**. Branch: `main`.
 - Start each session by reading HANDOFF.md ("Where we are").
 - One phase at a time; stop for review at the end of each.
 - Never print, log or commit secrets or tokens. Redact `Authorization` headers in logs.

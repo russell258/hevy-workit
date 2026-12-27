@@ -3,10 +3,15 @@
 Claude Code can't read the planning conversation, so this file carries its context.
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
-## Where we are (updated 25 Dec 2026, end of session 1)
-**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Next: Phase 1** (skeleton server + Postgres + deploy).
+## Where we are (updated 27 Dec 2026, session 2)
+**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is written and tested locally, including on Postgres 17 in Docker; not deployed yet.** Next: the owner's Railway + domain steps below, then Phase 2 (OAuth).
 
 **Repo state**
+- `src/`: the real app. `app.ts` (routes), `server.ts` (entry point), `config.ts` (env), `db/` (schema, client, migrate). `drizzle/` holds the generated migrations, `test/` the tests.
+  - `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`, `npm start`.
+  - Schema change: edit `src/db/schema.ts`, then `npm run db:generate -- --name <what>`. Apply with `npm run db:migrate:dev` locally; `db:migrate` runs the built version.
+  - `railway.json`: builds, runs migrations before each deploy, health-checks `/health` (503 if Postgres is down).
+  - Tests need no database: migrations run in PGlite (in-process Postgres).
 - `spike/`: throwaway Phase 0 scripts (TypeScript, run with `tsx`). Not app code; Phase 1 starts the real app in `src/`. The spike can stay for reference.
   - `lib.ts`: loads `.env`, redacts secrets, stores tokens in `.secrets/`, `api()` helper.
   - `login.ts`: OAuth login on `http://localhost:3000/auth/hevy/callback` → `.secrets/tokens-<label>.json`.
@@ -16,16 +21,22 @@ Claude Code can't read the planning conversation, so this file carries its conte
 - `fixtures/free0/`: committed (test account). `fixtures/free4/` and the two phone screenshots are **gitignored** (the owner's real account) and stay on the original machine only.
 - Git: `main`, first commits made 25 Dec; the owner pushes.
 
-**Moving to another machine (no Docker there)**
+**Local setup on the Mac (Docker)**
+1. Start Docker Desktop, then `docker compose up -d --wait` (Postgres 17 on `localhost:5433`, set up in `compose.yaml`).
+2. `.env`: `DATABASE_URL=postgres://hevy:hevy@localhost:5433/hevy`.
+3. `npm install`, `npm run db:migrate:dev`, `npm run dev`, then open `http://localhost:3000/health`.
+4. `spike/login.ts` opens the browser with `explorer.exe`, so on the Mac set `SPIKE_NO_OPEN=1` and paste the printed URL.
+
+**Setting up a machine without Docker**
 1. Clone, then `npm install`.
 2. Recreate `.env` from `.env.example`. ⚠️ The Hevy client secret currently lives only in `.env` on the first machine: copy it to a password manager first.
 3. `.secrets/` (tokens) doesn't transfer: re-run `npm run spike:login -- <label>` if you need the spike. Tokens last 1 h anyway.
 4. Postgres without Docker: use **Railway's Postgres** (the same one prod will use, or a second "dev" database in the project) or a free Neon database, and put its URL in `DATABASE_URL`.
 
-**Phase 1 plan (next session)**
+**Phase 1 plan (steps 1, 3 and 4 remain)**
 1. Owner: buy the domain; create a Railway account; create the GitHub repo and push `main`.
-2. Claude: `src/` Hono server with `/health`, Drizzle + Postgres config, first migration (`users`, `oauth_tokens`), `npm run dev`/`build`/`start` scripts, Railway config.
-3. Owner + Claude: Railway project from the GitHub repo + Postgres plugin; set env vars; custom domain `app.<domain>` (CNAME at the registrar); check `https://app.<domain>/health`.
+2. ✅ (27 Dec) Claude: `src/` Hono server with `/health`, Drizzle + Postgres config, first migration (`users`, `oauth_tokens`), `npm run dev`/`build`/`start` scripts, Railway config.
+3. Owner + Claude: Railway project from the GitHub repo + Postgres plugin; set `DATABASE_URL` on the app service to `${{Postgres.DATABASE_URL}}` (the only variable Phase 1 needs; Railway sets `PORT`); custom domain `app.<domain>` (CNAME at the registrar); check `https://app.<domain>/health`.
 4. Then in the Hevy developer portal add the prod redirect `https://app.<domain>/auth/hevy/callback`. The webhook URL waits until Phase 3 has a working `/webhooks/hevy`.
 
 **Decisions made this session**
