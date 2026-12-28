@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { createAuthRoutes, type AuthDeps } from "./auth/routes.ts";
+import { createWebhookRoutes, type WebhookDeps } from "./hevy/webhook.ts";
 
-export type AppDeps = AuthDeps & { pingDb: () => Promise<unknown> };
+export type AppDeps = AuthDeps &
+  WebhookDeps & { pingDb: () => Promise<unknown> };
 
-export function createApp({ pingDb, ...auth }: AppDeps) {
+export function createApp({ pingDb, ...deps }: AppDeps) {
   const app = new Hono();
 
   app.get("/health", async (c) => {
@@ -16,7 +18,8 @@ export function createApp({ pingDb, ...auth }: AppDeps) {
     }
   });
 
-  app.route("/", createAuthRoutes(auth));
+  app.route("/", createAuthRoutes(deps));
+  app.route("/", createWebhookRoutes(deps));
 
   return app;
 }

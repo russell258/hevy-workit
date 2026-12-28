@@ -7,20 +7,33 @@ import { createTokenCipher } from "./crypto.ts";
 import { createDb } from "./db/client.ts";
 import { createHevyClient } from "./hevy/client.ts";
 import { createHevyOAuth } from "./hevy/oauth.ts";
+import { processWorkoutEvent } from "./hevy/processWorkoutEvent.ts";
+import { startQueue } from "./queue.ts";
 
-const { db, pool } = createDb(requireEnv("DATABASE_URL"));
+const databaseUrl = requireEnv("DATABASE_URL");
+const clientSecret = requireEnv("HEVY_CLIENT_SECRET");
+const { db, pool } = createDb(databaseUrl);
 const oauth = createHevyOAuth({
   clientId: requireEnv("HEVY_CLIENT_ID"),
-  clientSecret: requireEnv("HEVY_CLIENT_SECRET"),
+  clientSecret,
   redirectUri: requireEnv("HEVY_REDIRECT_URI"),
 });
+const hevy = createHevyClient();
+const tokens = createTokenStore(db, oauth, createTokenCipher(requireEnv("ENCRYPTION_KEY")));
+const sessions = createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BASE_URL").startsWith("https://"));
+
+const queue = await startQueue(databaseUrl);
+await queue.onWorkoutEvent((eventId) => processWorkoutEvent({ db, tokens, hevy }, eventId));
+
 const app = createApp({
   pingDb: () => pool.query("select 1"),
   db,
   oauth,
-  hevy: createHevyClient(),
-  tokens: createTokenStore(db, oauth, createTokenCipher(requireEnv("ENCRYPTION_KEY"))),
-  sessions: createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BASE_URL").startsWith("https://")),
+  hevy,
+  tokens,
+  sessions,
+  webhookSecret: clientSecret,
+  enqueueWorkoutEvent: queue.enqueueWorkoutEvent,
 });
 
 const server = serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) }, ({ port }) =>
@@ -29,6 +42,9 @@ const server = serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) 
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    server.close(() => void pool.end());
+    server.close(async () => {
+      await queue.stop();
+      await pool.end();
+    });
   });
 }

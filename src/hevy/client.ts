@@ -11,6 +11,23 @@ export class HevyApiError extends Error {
 
 export type HevyUser = { id: string; username: string; weightUnit: string; isPro: boolean };
 
+export type HevySet = {
+  type: string;
+  weight_kg: number | null;
+  reps: number | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+};
+
+export type HevyWorkout = {
+  id: string;
+  title: string;
+  routine_id: string | null;
+  start_time: string;
+  end_time: string;
+  exercises: { exercise_template_id: string; title: string; sets: HevySet[] }[];
+};
+
 export type HevyClient = ReturnType<typeof createHevyClient>;
 
 export function createHevyClient(fetchFn: typeof fetch = fetch) {
@@ -30,5 +47,7 @@ export function createHevyClient(fetchFn: typeof fetch = fetch) {
       };
       return { id: data.id, username: data.username, weightUnit: data.weight_unit, isPro: data.is_pro };
     },
+    getWorkout: async (accessToken: string, workoutId: string) =>
+      (await get(accessToken, `/v1/workouts/${encodeURIComponent(workoutId)}`)) as HevyWorkout,
   };
 }

@@ -13,7 +13,7 @@ export async function setup() {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
 
-  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[] };
+  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200 };
   const fakeFetch = (async (url: string, init: RequestInit) => {
     if (url === "https://hevy.com/api/token") {
       hevyState.tokenRequests.push(Object.fromEntries(init.body as URLSearchParams));
@@ -26,6 +26,9 @@ export async function setup() {
     if (url === "https://api.hevyapp.com/v1/user/info") {
       return Response.json({ data: { id: "hevy-1", username: "sam", weight_unit: "kg", is_pro: false } });
     }
+    if (url.startsWith("https://api.hevyapp.com/v1/workouts/")) {
+      return Response.json({ id: url.split("/").pop(), exercises: [] }, { status: hevyState.workoutStatus });
+    }
     throw new Error(`Unexpected request: ${url}`);
   }) as typeof fetch;
 
@@ -35,13 +38,17 @@ export async function setup() {
   );
   const cipher = createTokenCipher(Buffer.alloc(32, 7).toString("base64"));
   const tokens = createTokenStore(db, oauth, cipher);
+  const hevy = createHevyClient(fakeFetch);
+  const enqueued: string[] = [];
   const app = createApp({
     pingDb: async () => {},
     db,
     oauth,
-    hevy: createHevyClient(fakeFetch),
+    hevy,
     tokens,
     sessions: createSessions("x".repeat(32), false),
+    webhookSecret: "shh",
+    enqueueWorkoutEvent: async (id) => enqueued.push(id),
   });
-  return { app, db, tokens, cipher, hevyState };
+  return { app, db, hevy, enqueued, tokens, cipher, hevyState };
 }

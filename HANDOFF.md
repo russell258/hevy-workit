@@ -4,12 +4,13 @@ Claude Code can't read the planning conversation, so this file carries its conte
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
 ## Where we are (updated 29 Dec 2026, session 2)
-**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is written and tested locally, including on Postgres 17 in Docker; not deployed yet.** **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). Next: the owner's Railway + domain steps below, and Phase 3 (webhook).
+**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is written and tested locally, including on Postgres 17 in Docker; not deployed yet.** **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Still to do once deployed: set the webhook URL in the Hevy portal and confirm a delivery sent by Hevy itself. Next: the owner's Railway + domain steps below, and Phase 4 (challenges).
 
 **Repo state**
 - `src/`: the real app. `app.ts` (routes), `server.ts` (entry point), `config.ts` (env), `db/` (schema, client, migrate). `drizzle/` holds the generated migrations, `test/` the tests.
   - Phase 2: `crypto.ts` (token encryption), `hevy/oauth.ts`, `hevy/client.ts`, `auth/` (routes, signed-cookie sessions, `tokens.ts`). Always get a token with `tokens.getAccessToken(userId)`: it refreshes under a per-user lock and throws `ReconnectRequiredError` when the user must log in again.
   - Routes: `/auth/hevy/start`, `/auth/hevy/callback` (goes to `/api/me` until there is a frontend), `POST /auth/logout`, `/api/me`.
+  - Phase 3: `hevy/webhook.ts` (signature check, store, enqueue), `queue.ts` (pg-boss; creates its own `pgboss` schema at startup), `hevy/processWorkoutEvent.ts` (worker). The worker fetches the workout and marks the event processed; Phase 5 adds matching there. Temporary failures retry up to 6 times; lost Hevy access is recorded and not retried.
   - `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`, `npm start`.
   - Schema change: edit `src/db/schema.ts`, then `npm run db:generate -- --name <what>`. Apply with `npm run db:migrate:dev` locally; `db:migrate` runs the built version.
   - `railway.json`: builds, runs migrations before each deploy, health-checks `/health` (503 if Postgres is down).
@@ -39,7 +40,7 @@ Claude Code can't read the planning conversation, so this file carries its conte
 1. Owner: buy the domain; create a Railway account; create the GitHub repo and push `main`.
 2. ✅ (27 Dec) Claude: `src/` Hono server with `/health`, Drizzle + Postgres config, first migration (`users`, `oauth_tokens`), `npm run dev`/`build`/`start` scripts, Railway config.
 3. Owner + Claude: Railway project from the GitHub repo + Postgres plugin; set `DATABASE_URL` on the app service to `${{Postgres.DATABASE_URL}}` (Railway sets `PORT`), plus `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET`, `HEVY_REDIRECT_URI`, `APP_BASE_URL`, `SESSION_SECRET` and `ENCRYPTION_KEY`: from Phase 2 on the server won't start without them. Generate new secrets for prod; custom domain `app.<domain>` (CNAME at the registrar); check `https://app.<domain>/health`.
-4. Then in the Hevy developer portal add the prod redirect `https://app.<domain>/auth/hevy/callback`. The webhook URL waits until Phase 3 has a working `/webhooks/hevy`.
+4. Then in the Hevy developer portal add the prod redirect `https://app.<domain>/auth/hevy/callback`. `/webhooks/hevy` now exists (Phase 3), so set the webhook URL once the deployed `/health` works.
 
 **Decisions made this session**
 - Path C: always add our pinned note next to the user's (notes stack); never edit or delete a note we didn't create.
@@ -84,7 +85,7 @@ Claude Code can't read the planning conversation, so this file carries its conte
 - [x] Hevy OAuth app created (25 Dec); client id/secret in local `.env`
   - [x] Redirect (local, accepted): `http://localhost:3000/auth/hevy/callback`
   - [ ] Redirect (prod, add once domain exists): `https://app.<domain>/auth/hevy/callback`
-  - [ ] Webhook URL left blank until Phase 1 deploy (localhost unreachable; failures get the URL removed)
+  - [ ] Webhook URL left blank until the app is deployed (localhost unreachable; failures get the URL removed)
   - Webhook: `https://app.<domain>/webhooks/hevy`
   - Privacy: `https://app.<domain>/privacy`
 - [ ] Resend account + domain DNS verified

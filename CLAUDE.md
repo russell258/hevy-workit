@@ -82,7 +82,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 ## Stack (default)
 - TypeScript, Node 20+, **Hono** HTTP server
 - **Postgres** + Drizzle ORM (migrations checked in)
-- **pg-boss** (Postgres-backed queue) for webhook processing, delivery, reminders, expiry and token refresh
+- **pg-boss** v10 (v11+ needs Node 22; Postgres-backed queue) for webhook processing, delivery, reminders, expiry and token refresh
 - **React + Vite** PWA frontend served by the same server (manifest, service worker, Web Push)
 - **Resend** (or Postmark) for email, sent from our own domain
 - Deployed on **Railway** (or Fly.io): one service + Postgres, on a custom domain. `/webhooks/hevy` must return 200 with no redirects.
@@ -95,7 +95,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - Delivery: respond **200** within **5 s**; anything else is retried at 1, 5 and 15 min, so handling must be idempotent by workoutId. After the final failure Hevy removes the webhook URL. Redirects aren't followed.
 - No webhook for edits or deletes. Use `GET /v1/workouts/events` if needed.
 - Routines: `POST /v1/routines` and `PUT /v1/routines/{id}`, body `{routine:{title,folder_id,notes,exercises:[{exercise_template_id,superset_id,rest_seconds,pinned_notes,sets:[{type,weight_kg,reps,distance_meters,duration_seconds,custom_metric,rep_range}]}]}}`. Free accounts: **max 4 routines** (routines inside programs don't count) → `403 {"error":"routine-limit-exceeded"}`.
-- Workouts have `routine_id`, `start_time`, `end_time`, `exercises`.
+- Workouts have `routine_id`, `start_time`, `end_time`, `exercises`. `GET /v1/workouts/{id}` returns the workout **unwrapped** (unlike routines); a missing one is a 404 (checked 29 Dec).
 - Pinned notes: `GET/POST /v1/pinned_notes`, `PUT/DELETE /v1/pinned_notes/{noteId}` (pinned to an exercise template).
 - No DELETE for routines or workouts.
 - Rate limits: 1,000 requests per 5 min per IP. Per account: `POST /v1/routines` 40 per 5 min, `PUT /v1/routines/{id}` 20 per 5 min, `POST /v1/routine_folders` 20 per 5 min, `POST /v1/pinned_notes` 100 per 5 min. A 429 has no Retry-After header.
