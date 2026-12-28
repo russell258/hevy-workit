@@ -5,6 +5,7 @@ import { createTokenStore } from "./auth/tokens.ts";
 import { requireEnv } from "./config.ts";
 import { createTokenCipher } from "./crypto.ts";
 import { createDb } from "./db/client.ts";
+import { runMigrations } from "./db/migrate.ts";
 import { createHevyClient } from "./hevy/client.ts";
 import { createHevyOAuth } from "./hevy/oauth.ts";
 import { processWorkoutEvent } from "./hevy/processWorkoutEvent.ts";
@@ -22,6 +23,7 @@ const hevy = createHevyClient();
 const tokens = createTokenStore(db, oauth, createTokenCipher(requireEnv("ENCRYPTION_KEY")));
 const sessions = createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BASE_URL").startsWith("https://"));
 
+await runMigrations(db);
 const queue = await startQueue(databaseUrl);
 await queue.onWorkoutEvent((eventId) => processWorkoutEvent({ db, tokens, hevy }, eventId));
 

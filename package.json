@@ -16,9 +16,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "node dist/db/migrate.js",
-    "db:migrate:dev": "tsx src/db/migrate.ts"
+    "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

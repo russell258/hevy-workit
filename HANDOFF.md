@@ -12,8 +12,8 @@ Claude Code can't read the planning conversation, so this file carries its conte
   - Routes: `/auth/hevy/start`, `/auth/hevy/callback` (goes to `/api/me` until there is a frontend), `POST /auth/logout`, `/api/me`.
   - Phase 3: `hevy/webhook.ts` (signature check, store, enqueue), `queue.ts` (pg-boss; creates its own `pgboss` schema at startup), `hevy/processWorkoutEvent.ts` (worker). The worker fetches the workout and marks the event processed; Phase 5 adds matching there. Temporary failures retry up to 6 times; lost Hevy access is recorded and not retried.
   - `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`, `npm start`.
-  - Schema change: edit `src/db/schema.ts`, then `npm run db:generate -- --name <what>`. Apply with `npm run db:migrate:dev` locally; `db:migrate` runs the built version.
-  - `railway.json`: builds, runs migrations before each deploy, health-checks `/health` (503 if Postgres is down).
+  - Schema change: edit `src/db/schema.ts`, then `npm run db:generate -- --name <what>`. The server applies pending migrations at startup, locally and in production.
+  - `railway.json`: builds, starts the server, health-checks `/health` (503 if Postgres is down).
   - Tests need no database: migrations run in PGlite (in-process Postgres).
 - `spike/`: throwaway Phase 0 scripts (TypeScript, run with `tsx`). Not app code; Phase 1 starts the real app in `src/`. The spike can stay for reference.
   - `lib.ts`: loads `.env`, redacts secrets, stores tokens in `.secrets/`, `api()` helper.
@@ -27,7 +27,7 @@ Claude Code can't read the planning conversation, so this file carries its conte
 **Local setup on the Mac (Docker)**
 1. Start Docker Desktop, then `docker compose up -d --wait` (Postgres 17 on `localhost:5433`, set up in `compose.yaml`).
 2. `.env`: `DATABASE_URL=postgres://hevy:hevy@localhost:5433/hevy`.
-3. `npm install`, `npm run db:migrate:dev`, `npm run dev`, then open `http://localhost:3000/health`.
+3. `npm install`, `npm run dev`, then open `http://localhost:3000/health`.
 4. `spike/login.ts` opens the browser with `explorer.exe`, so on the Mac set `SPIKE_NO_OPEN=1` and paste the printed URL.
 
 **Setting up a machine without Docker**
