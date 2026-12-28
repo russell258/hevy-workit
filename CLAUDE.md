@@ -89,7 +89,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 
 ## Hevy API facts (verified against developers.hevy.com, Dec 2026)
 - Base URL `https://api.hevyapp.com`. Authorize: `https://hevy.com/oauth/authorize?client_id&redirect_uri&state`. Token: `POST https://hevy.com/api/token` (form-encoded).
-- The token response has `access_token` (1 h), `refresh_token`, `user_id`, `username`, `profile_pic`. **Each refresh token works once**: save the new one before using the new access token. Never refresh the same user in parallel (use a per-user `pg_advisory_xact_lock`).
+- The token response has `access_token` (1 h), `refresh_token`, `user_id`, `username`, `profile_pic`. **Each refresh token works once**: save the new one before using the new access token. Never refresh the same user in parallel (use a per-user `pg_advisory_xact_lock`). The refresh response (checked 29 Dec) has `access_token, token_type, expires_in: 3600, refresh_token, user_id`, but no `username` or `profile_pic`.
 - Call the API with `Authorization: Bearer <access_token>`.
 - Webhook body: `{"type":"workout.created","workoutId","userId"}`, with header `Hevy-Signature: sha256=<hex HMAC-SHA256(rawBody, CLIENT_SECRET)>`. Verify against the **raw body** with a timing-safe compare *before* parsing. It only fires for users who granted read-workout.
 - Delivery: respond **200** within **5 s**; anything else is retried at 1, 5 and 15 min, so handling must be idempotent by workoutId. After the final failure Hevy removes the webhook URL. Redirects aren't followed.
