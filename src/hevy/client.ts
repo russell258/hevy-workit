@@ -28,6 +28,16 @@ export type HevyWorkout = {
   exercises: { exercise_template_id: string; title: string; sets: HevySet[] }[];
 };
 
+export type HevyExerciseTemplate = {
+  id: string;
+  title: string;
+  type: string;
+  primary_muscle_group: string;
+  equipment: string;
+  is_custom: boolean;
+  thumbnail_url: string | null;
+};
+
 export type HevyClient = ReturnType<typeof createHevyClient>;
 
 export function createHevyClient(fetchFn: typeof fetch = fetch) {
@@ -46,6 +56,16 @@ export function createHevyClient(fetchFn: typeof fetch = fetch) {
         data: { id: string; username: string; weight_unit: string; is_pro: boolean };
       };
       return { id: data.id, username: data.username, weightUnit: data.weight_unit, isPro: data.is_pro };
+    },
+    async listExerciseTemplates(accessToken: string): Promise<HevyExerciseTemplate[]> {
+      const page = async (n: number) =>
+        (await get(accessToken, `/v1/exercise_templates?page=${n}&pageSize=100`)) as {
+          page_count: number;
+          exercise_templates: HevyExerciseTemplate[];
+        };
+      const first = await page(1);
+      const rest = await Promise.all(Array.from({ length: first.page_count - 1 }, (_, i) => page(i + 2)));
+      return [first, ...rest].flatMap((p) => p.exercise_templates);
     },
     getWorkout: async (accessToken: string, workoutId: string) =>
       (await get(accessToken, `/v1/workouts/${encodeURIComponent(workoutId)}`)) as HevyWorkout,

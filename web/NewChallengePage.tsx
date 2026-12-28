@@ -1,0 +1,161 @@
+import { useState, type FormEvent } from "react";
+import { toKg, usesPounds } from "../src/challenges/format.ts";
+import { EXERCISE_TYPES, LIMITS, targetsProblem, type Exercise, type Metric } from "../src/challenges/metrics.ts";
+import { api, type NewChallenge } from "./api.ts";
+import { ExercisePicker, describe } from "./ExercisePicker.tsx";
+import { days } from "./Home.tsx";
+import { navigate } from "./router.ts";
+
+type Field = "sets" | "reps" | "weight" | "minutes" | "seconds" | "distance";
+type Draft = { exercise: Exercise; values: Record<Field, string> };
+
+const DUE_CHOICES = [3, 7, 14, 30];
+const EMPTY = { reps: "", weight: "", minutes: "", seconds: "", distance: "" };
+
+const usesKm = (e: Exercise) => e.type === "distance_duration";
+
+function readNumber(text: string, name: string): number | undefined {
+  if (!text.trim()) return undefined;
+  const value = Number(text.replace(",", "."));
+  if (!Number.isFinite(value) || value < 0) throw new Error(`"${text}" isn't a valid number for ${name}`);
+  return value;
+}
+
+function readWhole(text: string, name: string, max: number): number | undefined {
+  const value = readNumber(text, name);
+  if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > max)) {
+    throw new Error(`${name} must be a whole number from 1 to ${max}`);
+  }
+  return value;
+}
+
+function toTargets({ exercise, values }: Draft, units: string): NewChallenge["exercises"][number] {
+  let problem: string | null;
+  try {
+    const sets = readWhole(values.sets, "sets", LIMITS.sets);
+    if (!sets) throw new Error("sets are missing");
+    const weight = readNumber(values.weight, "weight");
+    const distance = readNumber(values.distance, "distance");
+    const duration = Math.round((readNumber(values.minutes, "minutes") ?? 0) * 60 + (readNumber(values.seconds, "seconds") ?? 0));
+    const targets = {
+      reps: readWhole(values.reps, "reps", LIMITS.reps),
+      weightKg: weight ? toKg(weight, units) : undefined,
+      distanceMeters: distance ? distance * (usesKm(exercise) ? 1000 : 1) : undefined,
+      durationSeconds: duration || undefined,
+    };
+    problem = targetsProblem(exercise.type, targets);
+    if (!problem) return { templateId: exercise.id, sets, ...targets };
+  } catch (err) {
+    throw new Error(`${exercise.title}: ${(err as Error).message}`);
+  }
+  throw new Error(`${exercise.title} ${problem}`);
+}
+
+export function NewChallengePage({ units }: { units: string }) {
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [dueInDays, setDueInDays] = useState(7);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const add = (exercise: Exercise) =>
+    setDrafts((all) => [...all, { exercise, values: { ...EMPTY, sets: usesKm(exercise) ? "1" : "3" } }]);
+  const change = (id: string, field: Field, value: string) =>
+    setDrafts((all) => all.map((d) => (d.exercise.id === id ? { ...d, values: { ...d.values, [field]: value } } : d)));
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      if (!title.trim()) throw new Error("Give your challenge a name");
+      if (drafts.length === 0) throw new Error("Add at least one exercise");
+      const exercises = drafts.map((d) => toTargets(d, units));
+      setSaving(true);
+      await api.createChallenge({ title, message, dueInDays, exercises });
+      navigate("/");
+    } catch (err) {
+      setError((err as Error).message);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <main className="page">
+      <h1>New challenge</h1>
+      <form className="stack" onSubmit={save} noValidate>
+        <label>
+          Name
+          <input value={title} maxLength={LIMITS.title} placeholder="Leg Day Dare" onChange={(e) => setTitle(e.target.value)} />
+        </label>
+
+        <section aria-labelledby="exercises">
+          <h2 id="exercises">Exercises</h2>
+          <ul className="stack">
+            {drafts.map((d) => (
+              <li key={d.exercise.id} className="card">
+                <div className="heading">
+                  <div><h3>{d.exercise.title}</h3><p className="muted small">{describe(d.exercise)}</p></div>
+                  <button type="button" className="link" aria-label={`Remove ${d.exercise.title}`} onClick={() => setDrafts((all) => all.filter((x) => x !== d))}>Remove</button>
+                </div>
+                <TargetFields draft={d} units={units} onChange={(field, value) => change(d.exercise.id, field, value)} />
+              </li>
+            ))}
+          </ul>
+          {drafts.length < LIMITS.exercises && (
+            <button type="button" className="button add" onClick={() => setPicking(true)}>Add an exercise</button>
+          )}
+        </section>
+
+        <label>
+          Message <span className="muted">(optional)</span>
+          <textarea rows={3} value={message} maxLength={LIMITS.message} placeholder="Bet you can't finish this" onChange={(e) => setMessage(e.target.value)} />
+        </label>
+
+        <fieldset>
+          <legend>Time to finish</legend>
+          <div className="choices">
+            {DUE_CHOICES.map((n) => (
+              <label key={n}><input type="radio" name="due" checked={dueInDays === n} onChange={() => setDueInDays(n)} /><span>{days(n)}</span></label>
+            ))}
+          </div>
+          <p className="muted small">The clock starts when the challenge becomes active for your friend.</p>
+        </fieldset>
+
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="actions">
+          <button className="button primary" disabled={saving}>{saving ? "Saving…" : "Save challenge"}</button>
+          <button type="button" className="button" onClick={() => navigate("/")}>Cancel</button>
+        </div>
+      </form>
+      {picking && <ExercisePicker chosenIds={new Set(drafts.map((d) => d.exercise.id))} onPick={add} onClose={() => setPicking(false)} />}
+    </main>
+  );
+}
+
+type TargetFieldsProps = { draft: Draft; units: string; onChange: (field: Field, value: string) => void };
+
+function TargetFields({ draft, units, onChange }: TargetFieldsProps) {
+  const { exercise, values } = draft;
+  const metrics: Metric[] = EXERCISE_TYPES[exercise.type].metrics;
+  const unit = usesPounds(units) ? "lb" : "kg";
+  const weightLabel = { bodyweight_weighted: "Added", bodyweight_assisted: "Max assist" }[exercise.type as string] ?? "Weight";
+  const field = (name: Field, text: string, placeholder = "") => (
+    <label key={name}>
+      {text}
+      <input inputMode="decimal" autoComplete="off" value={values[name]} placeholder={placeholder} onChange={(e) => onChange(name, e.target.value)} />
+    </label>
+  );
+
+  return (
+    <div className="fields">
+      {field("sets", "Sets")}
+      {metrics.includes("reps") && field("reps", "Reps")}
+      {metrics.includes("distanceMeters") && field("distance", usesKm(exercise) ? "Distance (km)" : "Distance (m)", usesKm(exercise) ? "any" : "")}
+      {metrics.includes("durationSeconds") && field("minutes", "Minutes", usesKm(exercise) ? "any" : "")}
+      {metrics.includes("durationSeconds") && field("seconds", "Seconds")}
+      {metrics.includes("weightKg") && field("weight", `${weightLabel} (${unit})`, "any")}
+    </div>
+  );
+}

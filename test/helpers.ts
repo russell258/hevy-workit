@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createApp } from "../src/app.ts";
 import { createSessions } from "../src/auth/session.ts";
 import { createTokenStore } from "../src/auth/tokens.ts";
+import { createExerciseCatalog } from "../src/challenges/catalog.ts";
 import { createTokenCipher } from "../src/crypto.ts";
 import * as schema from "../src/db/schema.ts";
 import { createHevyClient } from "../src/hevy/client.ts";
@@ -13,7 +14,7 @@ export async function setup() {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
 
-  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200 };
+  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0 };
   const fakeFetch = (async (url: string, init: RequestInit) => {
     if (url === "https://hevy.com/api/token") {
       hevyState.tokenRequests.push(Object.fromEntries(init.body as URLSearchParams));
@@ -28,6 +29,18 @@ export async function setup() {
     }
     if (url.startsWith("https://api.hevyapp.com/v1/workouts/")) {
       return Response.json({ id: url.split("/").pop(), exercises: [] }, { status: hevyState.workoutStatus });
+    }
+    if (url.startsWith("https://api.hevyapp.com/v1/exercise_templates")) {
+      hevyState.catalogRequests++;
+      const page = Number(new URL(url).searchParams.get("page"));
+      const template = (id: string, title: string, type: string, is_custom = false) => ({
+        id, title, type, is_custom, primary_muscle_group: "chest", equipment: "barbell", thumbnail_url: null,
+      });
+      const pages = [
+        [template("BENCH", "Bench Press", "weight_reps"), template("MINE", "My Lift", "weight_reps", true)],
+        [template("RUN", "Running", "distance_duration"), template("STAIRS", "Stairs", "floors_duration")],
+      ];
+      return Response.json({ page, page_count: 2, exercise_templates: pages[page - 1] });
     }
     throw new Error(`Unexpected request: ${url}`);
   }) as typeof fetch;
@@ -47,6 +60,7 @@ export async function setup() {
     hevy,
     tokens,
     sessions: createSessions("x".repeat(32), false),
+    catalog: createExerciseCatalog(hevy),
     webhookSecret: "shh",
     enqueueWorkoutEvent: async (id) => enqueued.push(id),
   });

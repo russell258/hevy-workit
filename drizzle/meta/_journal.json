@@ -15,6 +15,13 @@
       "when": 1798483401999,
       "tag": "0001_webhook_events",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798485757296,
+      "tag": "0002_challenges",
+      "breakpoints": true
     }
   ]
 }

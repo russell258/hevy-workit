@@ -1,0 +1,38 @@
+import type { ChallengeExercise } from "./metrics.ts";
+
+const KG_PER_LB = 0.45359237;
+
+export const usesPounds = (units: string) => units.startsWith("lb");
+
+const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+
+export const toKg = (value: number, units: string) =>
+  Number((usesPounds(units) ? value * KG_PER_LB : value).toFixed(3));
+
+export const formatWeight = (kg: number, units: string) =>
+  usesPounds(units) ? `${trim(kg / KG_PER_LB, 1)} lb` : `${trim(kg, 2)} kg`;
+
+export function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(" ");
+}
+
+const formatDistance = (meters: number) => (meters >= 1000 ? `${trim(meters / 1000, 2)} km` : `${trim(meters, 0)} m`);
+
+export function formatTargets(exercise: ChallengeExercise, units: string): string {
+  const { sets, reps, weightKg, durationSeconds, distanceMeters, type } = exercise;
+  const effort = [
+    reps !== undefined && String(reps),
+    distanceMeters !== undefined && formatDistance(distanceMeters),
+    durationSeconds !== undefined && formatDuration(durationSeconds),
+  ]
+    .filter(Boolean)
+    .join(" in ");
+  const weight = weightKg === undefined ? "" : formatWeight(weightKg, units);
+  const load =
+    weight &&
+    (type === "bodyweight_weighted" ? ` + ${weight}` : type === "bodyweight_assisted" ? `, max ${weight} assist` : ` @ ${weight}`);
+  return `${sets} × ${effort}${load}`;
+}

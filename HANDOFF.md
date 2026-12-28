@@ -4,14 +4,17 @@ Claude Code can't read the planning conversation, so this file carries its conte
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
 ## Where we are (updated 29 Dec 2026, session 2)
-**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is done and deployed** at `https://hevy-workit-production.up.railway.app` (Railway domain for now; custom domain still to buy, needed for email). **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Production login works, and a webhook sent by Hevy itself was received and stored (29 Dec), with no error recorded. Next: Phase 4 (challenges), starting with the exercise picker and challenge creation.
+**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is done and deployed** at `https://hevy-workit-production.up.railway.app` (Railway domain for now; custom domain still to buy, needed for email). **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Production login works, and a webhook sent by Hevy itself was received and stored (29 Dec), with no error recorded. **Phase 4 is in progress**: login page, exercise picker, challenge creation and the sender's list are done. Next in Phase 4: invite link + Web Share, accept + consent, delivery-path decision, Path A slot, queue.
 
 **Repo state**
 - `src/`: the real app. `app.ts` (routes), `server.ts` (entry point), `config.ts` (env), `db/` (schema, client, migrate). `drizzle/` holds the generated migrations, `test/` the tests.
   - Phase 2: `crypto.ts` (token encryption), `hevy/oauth.ts`, `hevy/client.ts`, `auth/` (routes, signed-cookie sessions, `tokens.ts`). Always get a token with `tokens.getAccessToken(userId)`: it refreshes under a per-user lock and throws `ReconnectRequiredError` when the user must log in again.
-  - Routes: `/auth/hevy/start`, `/auth/hevy/callback` (goes to `/api/me` until there is a frontend), `POST /auth/logout`, `/api/me`.
+  - Routes: `/auth/hevy/start`, `/auth/hevy/callback` (goes to `/`), `POST /auth/logout`, `/api/me`.
   - Phase 3: `hevy/webhook.ts` (signature check, store, enqueue), `queue.ts` (pg-boss; creates its own `pgboss` schema at startup), `hevy/processWorkoutEvent.ts` (worker). The worker fetches the workout and marks the event processed; Phase 5 adds matching there. Temporary failures retry up to 6 times; lost Hevy access is recorded and not retried.
-  - `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`, `npm start`.
+  - Phase 4 so far: `challenges/metrics.ts` (which targets each exercise type allows, limits) and `challenges/format.ts` are shared with the web app. `challenges/catalog.ts` keeps Hevy's built-in exercises in memory for 24 h. `challenges/routes.ts` has `GET /api/exercises`, `GET/POST /api/challenges`. New challenges have status `pending` until someone accepts.
+  - `web/`: the React app, built by Vite into `dist/web` and served by the same server (`src/web.ts`). Weights are stored in kg and shown in the user's units; distances are km/m only.
+  - Not supported in challenges: the two stair-machine exercises (custom metric).
+  - `npm run dev` (server + web build, both watching, on port 3000), `npm test`, `npm run typecheck`, `npm run build`, `npm start`.
   - Schema change: edit `src/db/schema.ts`, then `npm run db:generate -- --name <what>`. The server applies pending migrations at startup, locally and in production.
   - `railway.json`: builds, starts the server, health-checks `/health` (503 if Postgres is down).
   - Tests need no database: migrations run in PGlite (in-process Postgres).
@@ -66,6 +69,8 @@ Claude Code can't read the planning conversation, so this file carries its conte
   - The demo sender account exists so a single judge can test the full loop alone.
 
 ## Open questions (answer before or while building)
+Questions 1 and 2 haven't been answered by Hevy. Owner's decision (29 Dec): build as if both are yes; still worth asking before the review submission.
+
 1. Hevy Discord: is a sender seeing a completion summary (with recipient consent + a stop-sharing option) fine under Developer Terms clause 5?
 2. Hevy Discord: is creating and deleting pinned notes on a user's exercise templates acceptable?
 3. Phase 0 checks (a)–(g) in CLAUDE.md, especially:

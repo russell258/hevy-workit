@@ -1,7 +1,9 @@
+import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createSessions } from "./auth/session.ts";
 import { createTokenStore } from "./auth/tokens.ts";
+import { createExerciseCatalog } from "./challenges/catalog.ts";
 import { requireEnv } from "./config.ts";
 import { createTokenCipher } from "./crypto.ts";
 import { createDb } from "./db/client.ts";
@@ -10,6 +12,7 @@ import { createHevyClient } from "./hevy/client.ts";
 import { createHevyOAuth } from "./hevy/oauth.ts";
 import { processWorkoutEvent } from "./hevy/processWorkoutEvent.ts";
 import { startQueue } from "./queue.ts";
+import { serveWebApp } from "./web.ts";
 
 const databaseUrl = requireEnv("DATABASE_URL");
 const clientSecret = requireEnv("HEVY_CLIENT_SECRET");
@@ -34,9 +37,12 @@ const app = createApp({
   hevy,
   tokens,
   sessions,
+  catalog: createExerciseCatalog(hevy),
   webhookSecret: clientSecret,
   enqueueWorkoutEvent: queue.enqueueWorkoutEvent,
 });
+
+serveWebApp(app, join(import.meta.dirname, "../dist/web"));
 
 const server = serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) }, ({ port }) =>
   console.log(`Listening on port ${port}`),

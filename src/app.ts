@@ -1,8 +1,13 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { createAuthRoutes, type AuthDeps } from "./auth/routes.ts";
+import { ReconnectRequiredError } from "./auth/tokens.ts";
+import { createChallengeRoutes, type ChallengeDeps } from "./challenges/routes.ts";
+import { HevyApiError } from "./hevy/client.ts";
 import { createWebhookRoutes, type WebhookDeps } from "./hevy/webhook.ts";
 
 export type AppDeps = AuthDeps &
+  ChallengeDeps &
   WebhookDeps & { pingDb: () => Promise<unknown> };
 
 export function createApp({ pingDb, ...deps }: AppDeps) {
@@ -19,7 +24,19 @@ export function createApp({ pingDb, ...deps }: AppDeps) {
   });
 
   app.route("/", createAuthRoutes(deps));
+  app.route("/", createChallengeRoutes(deps));
   app.route("/", createWebhookRoutes(deps));
+
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return err.getResponse();
+    if (err instanceof ReconnectRequiredError || (err instanceof HevyApiError && err.status === 401)) {
+      return c.json({ error: "Please connect Hevy again" }, 401);
+    }
+    console.error("Request failed:", c.req.method, c.req.path, err);
+    return err instanceof HevyApiError
+      ? c.json({ error: "Hevy isn't responding right now. Please try again." }, 502)
+      : c.json({ error: "Something went wrong" }, 500);
+  });
 
   return app;
 }

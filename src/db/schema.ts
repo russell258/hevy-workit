@@ -1,4 +1,5 @@
-import { boolean, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { ChallengeSpec } from "../challenges/metrics.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -43,4 +44,33 @@ export const webhookEvents = pgTable(
     error: text("error"),
   },
   (t) => [unique().on(t.workoutId, t.userId)],
+);
+
+/** "pending" means created but not accepted by anyone yet. */
+export const challengeStatus = pgEnum("challenge_status", [
+  "pending",
+  "queued",
+  "active",
+  "completed",
+  "partial",
+  "missed",
+  "declined",
+  "cancelled",
+]);
+
+export const challenges = pgTable(
+  "challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    message: text("message").notNull().default(""),
+    spec: jsonb("spec").$type<ChallengeSpec>().notNull(),
+    dueInDays: integer("due_in_days").notNull(),
+    status: challengeStatus("status").notNull().default("pending"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index().on(t.senderId)],
 );

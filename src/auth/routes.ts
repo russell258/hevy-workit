@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/client.ts";
-import { users } from "../db/schema.ts";
 import type { HevyClient } from "../hevy/client.ts";
 import type { HevyOAuth } from "../hevy/oauth.ts";
+import { requireUser } from "./requireUser.ts";
 import type { Sessions } from "./session.ts";
 import type { TokenStore } from "./tokens.ts";
 
@@ -39,7 +38,7 @@ export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps
       console.error("Hevy login failed:", err instanceof Error ? err.message : "unknown error");
       return c.text("We couldn't connect to Hevy. Please try again.", 502);
     }
-    return c.redirect("/api/me");
+    return c.redirect("/");
   });
 
   app.post("/auth/logout", (c) => {
@@ -47,16 +46,7 @@ export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps
     return c.body(null, 204);
   });
 
-  app.get("/api/me", async (c) => {
-    const userId = await sessions.userId(c);
-    const [user] = userId
-      ? await db
-          .select({ id: users.id, username: users.username, isPro: users.isPro, units: users.units })
-          .from(users)
-          .where(eq(users.id, userId))
-      : [];
-    return user ? c.json(user) : c.json({ error: "not signed in" }, 401);
-  });
+  app.get("/api/me", requireUser(db, sessions), (c) => c.json(c.var.user));
 
   return app;
 }

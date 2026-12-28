@@ -1,4 +1,6 @@
-# Hevy Challenges (working title)
+# Workout Challenge
+
+App name chosen 29 Dec; it doesn't use "Hevy" (endorsement rule).
 
 Peer-to-peer workout challenges on top of the Hevy API. Built for **Hevy Labs** (hackathon).
 Entries close **16 Jan 2027, 23:59 PST** (17 Jan 15:59 SGT). Submission needs: a live link judges can use, the repo, 3 screenshots.
@@ -65,7 +67,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - By default the sender sees: status, completion date, and per exercise hit / partly hit / missed.
 - The recipient can opt in to sharing their actual sets and weights.
 - Show a consent screen at accept time naming the sender and what they'll see. Add a "stop sharing" toggle per pair.
-- Ask Hevy in Discord to confirm this is fine. Record their answer here.
+- Ask Hevy in Discord to confirm this is fine. Record their answer here. **No answer yet: we're building on the assumption that it's yes (owner's decision, 29 Dec).** The same goes for creating and deleting pinned notes (Path C).
 
 ## Decisions already made
 - **Auth:** OAuth only, never personal API keys.
@@ -113,7 +115,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - `oauth_tokens` (user_id PK, access_token_enc, refresh_token_enc, expires_at, scopes, updated_at). Encrypted with `ENCRYPTION_KEY`.
 - `pairs` (id, sender_id, recipient_id, share_level: summary|detailed, sharing_enabled, created_at)
 - `invites` (id, token unique, sender_id, challenge_id, expires_at, accepted_by?)
-- `challenges` (id, pair_id, title, message, spec jsonb, due_in_days, due_at?, status: queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
+- `challenges` (id, sender_id, pair_id (set on accept), title, message, spec jsonb, due_in_days, due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
 - `slot_loads` (id, user_id, challenge_id, loaded_at, unloaded_at)
 - `pinned_notes_created` (id, user_id, challenge_id, hevy_note_id, exercise_template_id, deleted_at)
 - `webhook_events` (workout_id + user_id unique, received_at, processed_at, error)
@@ -141,7 +143,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
    - (g) ✅ `GET /v1/user/info` → `{data:{id, username, name, url, weight_unit:"kg", distance_unit, is_pro:false}}`. Note the `data` wrapper.
    - Lists are paged: `{page, page_count, <items>}` (routines, routine_folders, workouts, exercise_templates, pinned_notes).
    - Workouts started from a routine carry its `routine_id`; ad-hoc workouts have `routine_id: null`. Encouraging for (d), but not yet tested after a `PUT`.
-   - Exercise templates have `type` (`weight_reps`, `reps_only`, `duration`…), `is_custom`, `equipment`, muscle groups.
+   - Exercise templates have `type`, `is_custom`, `equipment`, `primary_muscle_group`, `thumbnail_url`. 451 built-in ones (29 Dec; max 100 per page, 5 pages). Types: `weight_reps`, `reps_only`, `duration`, `bodyweight_weighted`, `bodyweight_assisted`, `distance_duration`, `short_distance_weight`, `floors_duration`, `steps_duration`.
    - (b) ✅ `PUT /v1/routines/{id}` with completely different exercises → 200, **same id**, routine count unchanged. PUT without `folder_id` keeps the routine in its folder.
    - (c) ❌ Zero exercises rejected: `PUT` with `exercises: []` → `400 {"error":"Array must contain at least 1 element(s)"}`. So the idle slot keeps the last challenge with a `✅ Done · …` title (the plan's fallback).
    - Folders: `POST /v1/routine_folders` body `{routine_folder:{title}}` → `201 {routine_folder:{id (number), index, title, updated_at, created_at}}`.
