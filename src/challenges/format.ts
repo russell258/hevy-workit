@@ -19,6 +19,13 @@ export function formatDuration(seconds: number): string {
   return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(" ");
 }
 
+export function formatTimeLimit(minutes: number): string {
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  const m = minutes % 60;
+  return [d && `${d} ${d === 1 ? "day" : "days"}`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
+}
+
 const formatDistance = (meters: number) => (meters >= 1000 ? `${trim(meters / 1000, 2)} km` : `${trim(meters, 0)} m`);
 
 export function formatTargets(exercise: ChallengeExercise, units: string): string {

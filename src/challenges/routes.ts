@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -6,7 +6,8 @@ import { requireUser } from "../auth/requireUser.ts";
 import type { Sessions } from "../auth/session.ts";
 import type { TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
-import { challenges } from "../db/schema.ts";
+import { challenges, invites, pairs, users } from "../db/schema.ts";
+import { newInviteToken } from "./invites.ts";
 import type { ExerciseCatalog } from "./catalog.ts";
 import { LIMITS, targetsProblem, type ChallengeExercise } from "./metrics.ts";
 
@@ -22,7 +23,7 @@ const whole = (max: number) => z.number().int().min(1).max(max);
 const createSchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.title),
   message: z.string().trim().max(LIMITS.message).default(""),
-  dueInDays: whole(LIMITS.dueInDays),
+  dueInMinutes: whole(LIMITS.dueInMinutes),
   exercises: z
     .array(
       z.strictObject({
@@ -43,7 +44,7 @@ const summary = {
   title: challenges.title,
   message: challenges.message,
   spec: challenges.spec,
-  dueInDays: challenges.dueInDays,
+  dueInMinutes: challenges.dueInMinutes,
   status: challenges.status,
   createdAt: challenges.createdAt,
 };
@@ -59,12 +60,49 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
   });
 
   app.get("/api/challenges", auth, async (c) => {
-    const sent = await db
-      .select(summary)
+    const me = c.var.user.id;
+    const [sent, received] = await Promise.all([
+      db
+        .select({
+          ...summary,
+          recipient: users.username,
+          invite: { token: invites.token, expiresAt: invites.expiresAt },
+        })
+        .from(challenges)
+        .leftJoin(invites, eq(invites.challengeId, challenges.id))
+        .leftJoin(pairs, eq(pairs.id, challenges.pairId))
+        .leftJoin(users, eq(users.id, pairs.recipientId))
+        .where(eq(challenges.senderId, me))
+        .orderBy(desc(challenges.createdAt)),
+      db
+        .select({ ...summary, sender: users.username })
+        .from(challenges)
+        .innerJoin(pairs, eq(pairs.id, challenges.pairId))
+        .innerJoin(users, eq(users.id, pairs.senderId))
+        .where(eq(pairs.recipientId, me))
+        .orderBy(desc(challenges.createdAt)),
+    ]);
+    return c.json({ sent, received });
+  });
+
+  app.post("/api/challenges/:id{[0-9a-f-]{36}}/invite", auth, async (c) => {
+    const [challenge] = await db
+      .select({ id: challenges.id })
       .from(challenges)
-      .where(eq(challenges.senderId, c.var.user.id))
-      .orderBy(desc(challenges.createdAt));
-    return c.json({ sent });
+      .where(
+        and(
+          eq(challenges.id, c.req.param("id")),
+          eq(challenges.senderId, c.var.user.id),
+          eq(challenges.status, "pending"),
+        ),
+      );
+    if (!challenge) return c.json({ error: "This challenge can't be sent" }, 404);
+    const link = newInviteToken();
+    await db
+      .insert(invites)
+      .values({ challengeId: challenge.id, ...link })
+      .onConflictDoUpdate({ target: invites.challengeId, set: link, setWhere: isNull(invites.acceptedBy) });
+    return c.json(link);
   });
 
   app.post("/api/challenges", auth, bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
@@ -89,10 +127,14 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
       exercises.push({ templateId, title: exercise.title, type: exercise.type, sets, ...targets });
     }
 
-    const [created] = await db
-      .insert(challenges)
-      .values({ ...fields, senderId: c.var.user.id, spec: { exercises } })
-      .returning(summary);
+    const created = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(challenges)
+        .values({ ...fields, senderId: c.var.user.id, spec: { exercises } })
+        .returning(summary);
+      await tx.insert(invites).values({ challengeId: row!.id, ...newInviteToken() });
+      return row;
+    });
     return c.json(created, 201);
   });
 

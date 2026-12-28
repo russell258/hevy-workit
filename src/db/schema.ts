@@ -58,6 +58,27 @@ export const challengeStatus = pgEnum("challenge_status", [
   "cancelled",
 ]);
 
+export const shareLevel = pgEnum("share_level", ["summary", "detailed"]);
+
+/** One row per sender and recipient. It records what the recipient agreed to share with that sender. */
+export const pairs = pgTable(
+  "pairs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    shareLevel: shareLevel("share_level").notNull().default("summary"),
+    sharingEnabled: boolean("sharing_enabled").notNull(),
+    consentedAt: timestamptz("consented_at").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.senderId, t.recipientId), index().on(t.recipientId)],
+);
+
 export const challenges = pgTable(
   "challenges",
   {
@@ -65,12 +86,26 @@ export const challenges = pgTable(
     senderId: uuid("sender_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    pairId: uuid("pair_id").references(() => pairs.id, { onDelete: "set null" }),
     title: text("title").notNull(),
     message: text("message").notNull().default(""),
     spec: jsonb("spec").$type<ChallengeSpec>().notNull(),
-    dueInDays: integer("due_in_days").notNull(),
+    dueInMinutes: integer("due_in_minutes").notNull(),
     status: challengeStatus("status").notNull().default("pending"),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
-  (t) => [index().on(t.senderId)],
+  (t) => [index().on(t.senderId), index().on(t.pairId)],
 );
+
+/** One link per challenge. The first person to accept it takes the challenge. */
+export const invites = pgTable("invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  challengeId: uuid("challenge_id")
+    .notNull()
+    .unique()
+    .references(() => challenges.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamptz("expires_at").notNull(),
+  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+  acceptedAt: timestamptz("accepted_at"),
+});

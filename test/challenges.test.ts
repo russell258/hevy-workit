@@ -26,7 +26,7 @@ const create = (over = {}) =>
   ctx.app.request("/api/challenges", {
     method: "POST",
     headers: { cookie, "Content-Type": "application/json" },
-    body: JSON.stringify({ title: "Leg Day", dueInDays: 7, exercises: [bench], ...over }),
+    body: JSON.stringify({ title: "Leg Day", dueInMinutes: 90, exercises: [bench], ...over }),
   });
 
 test("the exercise list has every page, without custom or unsupported ones, and is cached", async () => {
@@ -52,8 +52,9 @@ test("invalid challenges are rejected and not saved", async () => {
   const bad = [
     { title: " " },
     { title: "x".repeat(61) },
-    { dueInDays: 0 },
-    { dueInDays: 1.5 },
+    { dueInMinutes: 0 },
+    { dueInMinutes: 1.5 },
+    { dueInMinutes: 31 * 1440 },
     { exercises: [] },
     { exercises: [{ ...bench, templateId: "MINE" }] },
     { exercises: [bench, bench] },

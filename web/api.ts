@@ -1,4 +1,4 @@
-import type { ChallengeSpec, Exercise, Targets } from "../src/challenges/metrics.ts";
+import type { ChallengeSpec, Exercise, Sharing, Targets } from "../src/challenges/metrics.ts";
 
 export type Me = { id: string; username: string; isPro: boolean; units: string };
 
@@ -7,15 +7,31 @@ export type Challenge = {
   title: string;
   message: string;
   spec: ChallengeSpec;
-  dueInDays: number;
+  dueInMinutes: number;
   status: string;
   createdAt: string;
 };
 
+export type InviteLink = { token: string; expiresAt: string };
+export type SentChallenge = Challenge & { recipient: string | null; invite: InviteLink | null };
+export type Challenges = { sent: SentChallenge[]; received: (Challenge & { sender: string })[] };
+
+export type Invite =
+  | { state: "taken" }
+  | { state: "expired" }
+  | {
+      state: "open" | "own" | "accepted";
+      sender: string;
+      units: string;
+      challenge: Pick<Challenge, "title" | "message" | "spec" | "dueInMinutes">;
+    };
+
+export type SharingWith = { pairId: string; sender: string; sharing: Sharing };
+
 export type NewChallenge = {
   title: string;
   message: string;
-  dueInDays: number;
+  dueInMinutes: number;
   exercises: (Targets & { templateId: string })[];
 };
 
@@ -50,6 +66,12 @@ export const api = {
   me: () => request<Me>("/api/me"),
   logout: () => request<void>("/auth/logout", {}),
   exercises: () => request<{ exercises: Exercise[] }>("/api/exercises").then((r) => r.exercises),
-  challenges: () => request<{ sent: Challenge[] }>("/api/challenges").then((r) => r.sent),
+  challenges: () => request<Challenges>("/api/challenges"),
   createChallenge: (challenge: NewChallenge) => request<Challenge>("/api/challenges", challenge),
+  renewInvite: (challengeId: string) => request<InviteLink>(`/api/challenges/${challengeId}/invite`, {}),
+  invite: (token: string) => request<Invite>(`/api/invites/${encodeURIComponent(token)}`),
+  acceptInvite: (token: string, sharing: Sharing) =>
+    request<void>(`/api/invites/${encodeURIComponent(token)}/accept`, { sharing }),
+  sharing: () => request<{ sharing: SharingWith[] }>("/api/sharing").then((r) => r.sharing),
+  setSharing: (pairId: string, sharing: Sharing) => request<void>(`/api/sharing/${pairId}`, { sharing }),
 };

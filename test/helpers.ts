@@ -14,7 +14,7 @@ export async function setup() {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
 
-  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0 };
+  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam" };
   const fakeFetch = (async (url: string, init: RequestInit) => {
     if (url === "https://hevy.com/api/token") {
       hevyState.tokenRequests.push(Object.fromEntries(init.body as URLSearchParams));
@@ -25,7 +25,7 @@ export async function setup() {
       );
     }
     if (url === "https://api.hevyapp.com/v1/user/info") {
-      return Response.json({ data: { id: "hevy-1", username: "sam", weight_unit: "kg", is_pro: false } });
+      return Response.json({ data: { id: `hevy-${hevyState.username}`, username: hevyState.username, weight_unit: "kg", is_pro: false } });
     }
     if (url.startsWith("https://api.hevyapp.com/v1/workouts/")) {
       return Response.json({ id: url.split("/").pop(), exercises: [] }, { status: hevyState.workoutStatus });

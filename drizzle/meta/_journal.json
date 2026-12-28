@@ -22,6 +22,20 @@
       "when": 1798485757296,
       "tag": "0002_challenges",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798487357739,
+      "tag": "0003_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798487358235,
+      "tag": "0004_drop_due_in_days",
+      "breakpoints": true
     }
   ]
 }

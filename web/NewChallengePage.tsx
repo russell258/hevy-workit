@@ -3,13 +3,12 @@ import { toKg, usesPounds } from "../src/challenges/format.ts";
 import { EXERCISE_TYPES, LIMITS, targetsProblem, type Exercise, type Metric } from "../src/challenges/metrics.ts";
 import { api, type NewChallenge } from "./api.ts";
 import { ExercisePicker, describe } from "./ExercisePicker.tsx";
-import { days } from "./Home.tsx";
 import { navigate } from "./router.ts";
+import { TimeLimit } from "./TimeLimit.tsx";
 
 type Field = "sets" | "reps" | "weight" | "minutes" | "seconds" | "distance";
 type Draft = { exercise: Exercise; values: Record<Field, string> };
 
-const DUE_CHOICES = [3, 7, 14, 30];
 const EMPTY = { reps: "", weight: "", minutes: "", seconds: "", distance: "" };
 
 const usesKm = (e: Exercise) => e.type === "distance_duration";
@@ -54,7 +53,7 @@ function toTargets({ exercise, values }: Draft, units: string): NewChallenge["ex
 export function NewChallengePage({ units }: { units: string }) {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [dueInDays, setDueInDays] = useState(7);
+  const [dueInMinutes, setDueInMinutes] = useState(7 * 24 * 60);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,9 +70,10 @@ export function NewChallengePage({ units }: { units: string }) {
     try {
       if (!title.trim()) throw new Error("Give your challenge a name");
       if (drafts.length === 0) throw new Error("Add at least one exercise");
+      if (!dueInMinutes) throw new Error("Choose how long your friend gets to finish");
       const exercises = drafts.map((d) => toTargets(d, units));
       setSaving(true);
-      await api.createChallenge({ title, message, dueInDays, exercises });
+      await api.createChallenge({ title, message, dueInMinutes, exercises });
       navigate("/");
     } catch (err) {
       setError((err as Error).message);
@@ -113,15 +113,7 @@ export function NewChallengePage({ units }: { units: string }) {
           <textarea rows={3} value={message} maxLength={LIMITS.message} placeholder="Bet you can't finish this" onChange={(e) => setMessage(e.target.value)} />
         </label>
 
-        <fieldset>
-          <legend>Time to finish</legend>
-          <div className="choices">
-            {DUE_CHOICES.map((n) => (
-              <label key={n}><input type="radio" name="due" checked={dueInDays === n} onChange={() => setDueInDays(n)} /><span>{days(n)}</span></label>
-            ))}
-          </div>
-          <p className="muted small">The clock starts when the challenge becomes active for your friend.</p>
-        </fieldset>
+        <TimeLimit minutes={dueInMinutes} onChange={setDueInMinutes} />
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">

@@ -15,19 +15,22 @@ export type AuthDeps = {
   sessions: Sessions;
 };
 
+// Only our own invite pages, so the login link can't be used to redirect people elsewhere.
+const safeNext = (next: string | undefined) => (next && /^\/i\/[\w-]+$/.test(next) ? next : "/");
+
 export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps) {
   const app = new Hono();
 
   app.get("/auth/hevy/start", async (c) => {
     const state = randomBytes(32).toString("hex");
-    await sessions.setState(c, state);
+    await sessions.setState(c, state, safeNext(c.req.query("next")));
     return c.redirect(oauth.authorizeUrl(state));
   });
 
   app.get("/auth/hevy/callback", async (c) => {
     const { code, state } = c.req.query();
     const expected = await sessions.takeState(c);
-    if (!expected || state !== expected) return c.text("This login link has expired. Please try again.", 400);
+    if (!expected || state !== expected.state) return c.text("This login link has expired. Please try again.", 400);
     if (!code) return c.text("Hevy was not connected. You can close this page or try again.", 400);
 
     try {
@@ -38,7 +41,7 @@ export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps
       console.error("Hevy login failed:", err instanceof Error ? err.message : "unknown error");
       return c.text("We couldn't connect to Hevy. Please try again.", 502);
     }
-    return c.redirect("/");
+    return c.redirect(expected.next);
   });
 
   app.post("/auth/logout", (c) => {

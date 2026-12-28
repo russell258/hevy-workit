@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, type Me } from "./api.ts";
 import { Home } from "./Home.tsx";
+import { InvitePage } from "./InvitePage.tsx";
 import { NewChallengePage } from "./NewChallengePage.tsx";
 import { navigate, usePath } from "./router.ts";
 
@@ -24,7 +25,8 @@ export function App() {
     );
   }
   if (me === undefined) return <main className="page"><p className="muted">Loading…</p></main>;
-  if (me === null) return <Welcome />;
+  const inviteToken = path.match(/^\/i\/([\w-]+)$/)?.[1];
+  if (me === null) return inviteToken ? <InvitePage token={inviteToken} me={null} /> : <Welcome />;
 
   return (
     <>
@@ -34,7 +36,13 @@ export function App() {
           Log out {me.username}
         </button>
       </header>
-      {path === "/new" ? <NewChallengePage units={me.units} /> : <Home units={me.units} />}
+      {inviteToken ? (
+        <InvitePage token={inviteToken} me={me} />
+      ) : path === "/new" ? (
+        <NewChallengePage units={me.units} />
+      ) : (
+        <Home units={me.units} />
+      )}
     </>
   );
 }

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { formatTargets } from "../src/challenges/format.ts";
-import { api, type Challenge } from "./api.ts";
+import { api, type Challenges } from "./api.ts";
+import { ChallengeDetails } from "./ChallengeDetails.tsx";
 import { navigate } from "./router.ts";
-
-export const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+import { SendButton } from "./SendButton.tsx";
+import { SharingSettings } from "./SharingSettings.tsx";
 
 export function Home({ units }: { units: string }) {
-  const [challenges, setChallenges] = useState<Challenge[]>();
+  const [challenges, setChallenges] = useState<Challenges>();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -21,24 +21,38 @@ export function Home({ units }: { units: string }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!challenges && !error && <p className="muted">Loading…</p>}
-      {challenges?.length === 0 && <p className="empty">You haven't made a challenge yet. Your first one takes about a minute.</p>}
-      <ul className="stack">
-        {challenges?.map((c) => (
-          <li key={c.id} className="card">
-            <div className="heading">
-              <h2>{c.title}</h2>
-              {c.status === "pending" && <span className="tag">Not sent yet</span>}
-            </div>
-            {c.message && <p className="message">{c.message}</p>}
-            <ul className="targets">
-              {c.spec.exercises.map((e) => (
-                <li key={e.templateId}><span>{e.title}</span><span className="figure">{formatTargets(e, units)}</span></li>
-              ))}
-            </ul>
-            <p className="muted small">{days(c.dueInDays)} to finish once it starts</p>
-          </li>
-        ))}
-      </ul>
+      {challenges && challenges.received.length > 0 && (
+        <section aria-labelledby="received">
+          <h2 id="received">For you</h2>
+          <ul className="stack">
+            {challenges.received.map((c) => (
+              <li key={c.id} className="card">
+                <div className="heading"><h3>{c.title}</h3><span className="tag">From {c.sender}</span></div>
+                <ChallengeDetails challenge={c} units={units} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {challenges && (
+        <section aria-labelledby="sent">
+          <h2 id="sent">Made by you</h2>
+          {challenges.sent.length === 0 && <p className="empty">You haven't made a challenge yet. Your first one takes about a minute.</p>}
+          <ul className="stack">
+            {challenges.sent.map((c) => (
+              <li key={c.id} className="card">
+                <div className="heading">
+                  <h3>{c.title}</h3>
+                  <span className="tag">{c.recipient ? `Accepted by ${c.recipient}` : "Not accepted yet"}</span>
+                </div>
+                <ChallengeDetails challenge={c} units={units} />
+                {c.status === "pending" && <SendButton challenge={c} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <SharingSettings />
     </main>
   );
 }

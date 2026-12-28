@@ -113,9 +113,9 @@ The first invite is sent by the sender over any messenger they already use (Web 
 ## Data model (first pass)
 - `users` (id, hevy_user_id unique, username, profile_pic, is_pro, units, email?, email_verified_at?, delivery_mode: auto|slot|no_slot, slot_routine_id?, slot_folder_id?, created_at)
 - `oauth_tokens` (user_id PK, access_token_enc, refresh_token_enc, expires_at, scopes, updated_at). Encrypted with `ENCRYPTION_KEY`.
-- `pairs` (id, sender_id, recipient_id, share_level: summary|detailed, sharing_enabled, created_at)
-- `invites` (id, token unique, sender_id, challenge_id, expires_at, accepted_by?)
-- `challenges` (id, sender_id, pair_id (set on accept), title, message, spec jsonb, due_in_days, due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
+- `pairs` (id, sender_id, recipient_id, share_level: summary|detailed, sharing_enabled, consented_at, created_at)
+- `invites` (id, challenge_id unique, token unique, expires_at, accepted_by?, accepted_at?)
+- `challenges` (id, sender_id, pair_id (set on accept), title, message, spec jsonb, due_in_minutes (up to 30 days 23 h 59 min), due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
 - `slot_loads` (id, user_id, challenge_id, loaded_at, unloaded_at)
 - `pinned_notes_created` (id, user_id, challenge_id, hevy_note_id, exercise_template_id, deleted_at)
 - `webhook_events` (workout_id + user_id unique, received_at, processed_at, error)

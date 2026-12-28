@@ -28,11 +28,13 @@ export function createSessions(secret: string, secure: boolean) {
     start: (c: Context, userId: string) => write(c, SESSION_COOKIE, userId, SESSION_SECONDS),
     userId: (c: Context) => read(c, SESSION_COOKIE),
     end: (c: Context) => void deleteCookie(c, SESSION_COOKIE, base),
-    setState: (c: Context, state: string) => write(c, STATE_COOKIE, state, STATE_SECONDS),
-    async takeState(c: Context): Promise<string | null> {
-      const state = await read(c, STATE_COOKIE);
+    setState: (c: Context, state: string, next: string) => write(c, STATE_COOKIE, `${state}~${next}`, STATE_SECONDS),
+    async takeState(c: Context): Promise<{ state: string; next: string } | null> {
+      const value = await read(c, STATE_COOKIE);
       deleteCookie(c, STATE_COOKIE, base);
-      return state;
+      if (!value) return null;
+      const [state = "", next = "/"] = value.split("~");
+      return { state, next };
     },
   };
 }

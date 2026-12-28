@@ -1,0 +1,1 @@
+ALTER TABLE "challenges" DROP COLUMN "due_in_days";

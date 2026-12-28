@@ -22,6 +22,8 @@ export type Targets = { sets: number } & Partial<Record<Metric, number>>;
 
 export type ChallengeExercise = Targets & { templateId: string; title: string; type: ExerciseType };
 
+export type Sharing = "none" | "summary" | "detailed";
+
 export type ChallengeSpec = { exercises: ChallengeExercise[] };
 
 export type Exercise = {
@@ -37,7 +39,7 @@ export const LIMITS = {
   title: 60,
   message: 280,
   exercises: 10,
-  dueInDays: 30,
+  dueInMinutes: 31 * 24 * 60 - 1,
   sets: 20,
   reps: 1000,
   weightKg: 1000,
