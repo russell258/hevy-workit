@@ -77,7 +77,6 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
       .where(eq(challenges.status, "queued"))
       .as("waiting");
     const progress = {
-      deliveryPath: challenges.deliveryPath,
       dueAt: challenges.dueAt,
       completedAt: challenges.completedAt,
       result: challenges.result,
@@ -89,6 +88,7 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
           ...summary,
           ...progress,
           recipient: users.username,
+          deliveryError: users.deliveryError,
           sharing: pairs.sharingEnabled,
           shareLevel: pairs.shareLevel,
           invite: { token: invites.token, expiresAt: invites.expiresAt },
@@ -114,10 +114,10 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
       db.select({ deliveryError: users.deliveryError }).from(users).where(eq(users.id, me)),
     ]);
     // After "stop sharing" the sender learns nothing more about how it's going.
-    const sent = sentRows.map(({ sharing, shareLevel, deliveryPath: _, ...row }) =>
+    const sent = sentRows.map(({ sharing, shareLevel, deliveryError, ...row }) =>
       sharing === false
-        ? { ...row, status: "hidden", dueAt: null, place: null, completedAt: null, result: null }
-        : { ...row, result: shareLevel === "detailed" ? row.result : outcomesOnly(row.result) },
+        ? { ...row, status: "hidden", needsSlot: false, dueAt: null, place: null, completedAt: null, result: null }
+        : { ...row, needsSlot: row.place === 1 && deliveryError === "full", result: shareLevel === "detailed" ? row.result : outcomesOnly(row.result) },
     );
     return c.json({ sent, received, deliveryError: account!.deliveryError });
   });

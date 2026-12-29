@@ -16,7 +16,9 @@ function sentStatus(c: SentChallenge): string {
   const who = c.recipient ?? "your friend";
   switch (c.status) {
     case "pending": return "Not accepted yet";
-    case "queued": return c.place && c.place > 1 ? `#${c.place} in ${who}'s queue` : `Accepted by ${who}`;
+    case "queued":
+      if (c.needsSlot) return `${who} needs a free routine`;
+      return c.place && c.place > 1 ? `#${c.place} in ${who}'s queue` : `Accepted by ${who}`;
     case "active": return `${who} is on it`;
     case "declined": return `Declined by ${who}`;
     case "missed": return `Missed by ${who}`;

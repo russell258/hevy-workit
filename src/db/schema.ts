@@ -4,8 +4,6 @@ import type { ChallengeResult, ChallengeSpec } from "../challenges/metrics.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
-export const deliveryMode = pgEnum("delivery_mode", ["auto", "slot", "no_slot"]);
-
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   hevyUserId: text("hevy_user_id").notNull().unique(),
@@ -13,14 +11,11 @@ export const users = pgTable("users", {
   profilePic: text("profile_pic"),
   isPro: boolean("is_pro").notNull().default(false),
   units: text("units").notNull().default("kg"),
-  email: text("email"),
-  emailVerifiedAt: timestamptz("email_verified_at"),
-  deliveryMode: deliveryMode("delivery_mode").notNull().default("auto"),
   slotRoutineId: text("slot_routine_id"),
   slotFolderId: text("slot_folder_id"),
   timeZone: text("time_zone"),
   /** Why the last delivery to this user's Hevy account failed, or null when it worked. */
-  deliveryError: text("delivery_error").$type<"reconnect" | "hevy">(),
+  deliveryError: text("delivery_error").$type<"reconnect" | "hevy" | "full">(),
   createdAt: timestamptz("created_at").notNull().defaultNow(),
 });
 
@@ -83,8 +78,6 @@ export const pairs = pgTable(
   (t) => [unique().on(t.senderId, t.recipientId), index().on(t.recipientId)],
 );
 
-export const deliveryPath = pgEnum("delivery_path", ["slot", "no_slot"]);
-
 export const challenges = pgTable(
   "challenges",
   {
@@ -101,7 +94,6 @@ export const challenges = pgTable(
     recipientId: uuid("recipient_id").references(() => users.id, { onDelete: "set null" }),
     /** Only set when the recipient reorders the queue; lower goes first. */
     queuePosition: integer("queue_position"),
-    deliveryPath: deliveryPath("delivery_path"),
     activatedAt: timestamptz("activated_at"),
     dueAt: timestamptz("due_at"),
     completedAt: timestamptz("completed_at"),

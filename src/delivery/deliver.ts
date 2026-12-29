@@ -21,8 +21,10 @@ export async function deliverNext(deps: DeliveryDeps, userId: string): Promise<v
   const { db } = deps;
   const byUser = eq(users.id, userId);
   try {
-    while (await step(deps, userId));
-    await db.update(users).set({ deliveryError: null }).where(byUser);
+    let outcome: Step;
+    do outcome = await step(deps, userId);
+    while (outcome === "again");
+    await db.update(users).set({ deliveryError: outcome === "full" ? "full" : null }).where(byUser);
   } catch (err) {
     const final = lostAccess(err);
     await db.update(users).set({ deliveryError: final ? "reconnect" : "hevy" }).where(byUser);
@@ -30,15 +32,17 @@ export async function deliverNext(deps: DeliveryDeps, userId: string): Promise<v
   }
 }
 
-/** Returns true if the queue changed meanwhile and has to be looked at again. */
-async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise<boolean> {
+/** "again": the queue changed meanwhile. "full": a free account has no routine left, so the challenge keeps waiting. */
+type Step = "done" | "again" | "full";
+
+async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise<Step> {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user) return false;
+  if (!user) return "done";
   const [active] = await db
     .select({ id: challenges.id })
     .from(challenges)
     .where(and(eq(challenges.recipientId, userId), eq(challenges.status, "active")));
-  if (active) return false;
+  if (active) return "done";
 
   const [next] = await db
     .select({ challenge: challenges, sender: users.username })
@@ -49,48 +53,38 @@ async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise
     .limit(1);
 
   const currentLoad = and(eq(slotLoads.userId, userId), isNull(slotLoads.unloadedAt));
-  const clearSlot = async () => {
+  if (!next) {
     const [load] = await db
       .select({ challenge: challenges })
       .from(slotLoads)
       .innerJoin(challenges, eq(challenges.id, slotLoads.challengeId))
       .where(currentLoad);
-    if (!load) return;
+    if (!load) return "done";
     const token = await tokens.getAccessToken(userId);
     // If the user deleted the routine there is nothing to clear.
     if (user.slotRoutineId && (await hevy.routineExists(token, user.slotRoutineId))) {
       await hevy.updateRoutine(token, user.slotRoutineId, idleRoutine(load.challenge));
     }
     await db.update(slotLoads).set({ unloadedAt: new Date() }).where(currentLoad);
-  };
-
-  if (!next) {
-    await clearSlot();
-    return false;
+    return "done";
   }
 
   const activatedAt = new Date();
   const dueAt = new Date(activatedAt.getTime() + next.challenge.dueInMinutes * 60_000);
-  let inSlot = false;
-  if (user.deliveryMode === "no_slot") {
-    await clearSlot();
-  } else {
-    const token = await tokens.getAccessToken(userId);
-    inSlot = await writeSlot({ db, hevy }, token, user, challengeRoutine(next.challenge, next.sender, dueAt, user));
-  }
+  const token = await tokens.getAccessToken(userId);
+  const routine = challengeRoutine(next.challenge, next.sender, dueAt, user);
+  if (!(await writeSlot({ db, hevy }, token, user, routine))) return "full";
 
   return db.transaction(async (tx) => {
-    if (inSlot) {
-      const loadedAt = new Date();
-      await tx.update(slotLoads).set({ unloadedAt: loadedAt }).where(currentLoad);
-      await tx.insert(slotLoads).values({ userId, challengeId: next.challenge.id, loadedAt });
-    }
+    const loadedAt = new Date();
+    await tx.update(slotLoads).set({ unloadedAt: loadedAt }).where(currentLoad);
+    await tx.insert(slotLoads).values({ userId, challengeId: next.challenge.id, loadedAt });
     const activated = await tx
       .update(challenges)
-      .set({ status: "active", activatedAt, dueAt, deliveryPath: inSlot ? "slot" : "no_slot" })
+      .set({ status: "active", activatedAt, dueAt })
       .where(and(eq(challenges.id, next.challenge.id), eq(challenges.status, "queued")))
       .returning({ id: challenges.id });
-    return activated.length === 0;
+    return activated.length ? "done" : "again";
   });
 }
 

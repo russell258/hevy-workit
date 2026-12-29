@@ -50,7 +50,7 @@ test("accepting queues a delivery, which loads the routine and starts the clock"
   await deliver();
 
   const row = await status(id);
-  expect(row).toMatchObject({ status: "active", deliveryPath: "slot" });
+  expect(row).toMatchObject({ status: "active" });
   expect(row.dueAt!.getTime() - row.activatedAt!.getTime()).toBe(90 * 60_000);
   const routine = onlyRoutine();
   expect(routine.title).toBe(`🎯 alex: Dare · due ${formatDue(row.dueAt!, "Asia/Singapore")}`);
@@ -104,22 +104,33 @@ test("the routine is marked idle when nothing is waiting", async () => {
   expect(await sweep(ctx.db)).toEqual([]);
 });
 
-test("a full free account keeps the challenge in our app and gets no empty folder", async () => {
+test("with no free routine the challenge waits, its clock stopped, until one is freed", async () => {
   for (const n of [1, 2, 3, 4]) ctx.hevyState.routines.set(`own-${n}`, { title: `Mine ${n}` });
-  expect(await get("/api/delivery", sam)).toEqual({ forecast: "full", keepSlots: false });
+  expect(await get("/api/delivery", sam)).toEqual({ forecast: "full" });
   const id = await send("Dare");
   await deliver();
-  expect(await status(id)).toMatchObject({ status: "active", deliveryPath: "no_slot" });
+  expect(await status(id)).toMatchObject({ status: "queued", dueAt: null });
+  expect((await get("/api/challenges", sam)).deliveryError).toBe("full");
+  expect((await get("/api/challenges", alex)).sent[0]).toMatchObject({ status: "queued", needsSlot: true });
   expect([...ctx.hevyState.routines.values()].map((r) => r.title)).toEqual(["Mine 1", "Mine 2", "Mine 3", "Mine 4"]);
   expect(ctx.hevyState.folders).toEqual([]);
+  expect(await sweep(ctx.db)).toEqual([]);
+
+  ctx.hevyState.routines.delete("own-2");
+  await post("/api/delivery/retry", sam);
+  await deliver();
+  expect((await status(id)).status).toBe("active");
+  expect((await get("/api/challenges", alex)).sent[0]).toMatchObject({ status: "active", needsSlot: false });
+  expect(ctx.hevyState.routines.size).toBe(4);
 });
 
-test("someone who keeps their routines gets nothing created", async () => {
-  expect(await get("/api/delivery", sam)).toMatchObject({ forecast: "room" });
-  const id = await send("Dare", 60, { keepSlots: true });
+test("a waiting challenge can still be declined", async () => {
+  for (const n of [1, 2, 3, 4]) ctx.hevyState.routines.set(`own-${n}`, {});
+  const id = await send("Dare");
   await deliver();
-  expect(await status(id)).toMatchObject({ deliveryPath: "no_slot" });
-  expect(ctx.hevyState.routines.size).toBe(0);
+  expect((await post(`/api/challenges/${id}/decline`, sam)).status).toBe(204);
+  await deliver();
+  expect((await get("/api/challenges", sam)).deliveryError).toBeNull();
 });
 
 test("a routine deleted in Hevy is created again", async () => {

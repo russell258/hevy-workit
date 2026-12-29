@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, type Forecast, type Invite, type Me } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
+import { FreeSlotHelp } from "./FreeSlotHelp.tsx";
 import { navigate } from "./router.ts";
 
 export function InvitePage({ token, me }: { token: string; me: Me | null }) {
   const [invite, setInvite] = useState<Invite>();
   const [detailed, setDetailed] = useState(false);
   const [forecast, setForecast] = useState<Forecast["forecast"]>();
-  const [keepSlots, setKeepSlots] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,17 +20,14 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
   useEffect(() => {
     if (!canAccept) return;
     // Only a preview: if it fails, accepting still works and the app decides later.
-    api.forecast().then((f) => {
-      setForecast(f.forecast);
-      setKeepSlots(f.keepSlots);
-    }, () => {});
+    api.forecast().then((f) => setForecast(f.forecast), () => {});
   }, [canAccept]);
 
   async function accept() {
     setSaving(true);
     setError("");
     try {
-      await api.acceptInvite(token, { sharing: detailed ? "detailed" : "summary", keepSlots });
+      await api.acceptInvite(token, detailed ? "detailed" : "summary");
       navigate("/");
     } catch (err) {
       setError((err as Error).message);
@@ -86,20 +83,14 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
           {forecast && (
             <>
               <h2>Where you'll find it</h2>
-              <p>
-                {keepSlots
-                  ? "The targets stay in this app. In Hevy, start an empty workout and add the exercises yourself."
-                  : forecast === "has_slot"
+              {forecast === "full" ? (
+                <FreeSlotHelp />
+              ) : (
+                <p>
+                  {forecast === "has_slot"
                     ? "In Hevy, in your 🎯 Challenges routine. We reuse the same one every time."
-                    : forecast === "room"
-                      ? "In Hevy, as one new routine in a 🎯 Challenges folder. We reuse that routine for every challenge and never touch your own."
-                      : "Your 4 free Hevy routines are used up, so the targets stay in this app. In Hevy, start an empty workout and add the exercises yourself."}
-              </p>
-              {!me!.isPro && forecast !== "full" && (
-                <label className="check">
-                  <input type="checkbox" checked={keepSlots} onChange={(e) => setKeepSlots(e.target.checked)} />
-                  <span>Don't use one of my Hevy routines</span>
-                </label>
+                    : "In Hevy, as one new routine in a 🎯 Challenges folder. We reuse that routine for every challenge and never touch your own."}
+                </p>
               )}
             </>
           )}

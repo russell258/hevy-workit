@@ -4,7 +4,7 @@ Claude Code can't read the planning conversation, so this file carries its conte
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
 ## Where we are (updated 29 Dec 2026, session 2)
-**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is done and deployed** at `https://hevy-workit-production.up.railway.app` (Railway domain for now; custom domain still to buy, needed for email). **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Production login works, and a webhook sent by Hevy itself was received and stored (29 Dec), with no error recorded. **Phase 4 is in progress**: login page, exercise picker, challenge creation, time limit (days/hours/minutes), invite link + Web Share, accept + consent, stop-sharing, delivery-path decision, Path A slot and queue are done. **Phase 5 (completion for the slot) code is done**, tested with a fake Hevy; still to confirm with a real workout on the live app. Next: Phase 6 (pinned notes, "I'm starting", for people without a slot).
+**Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is done and deployed** at `https://hevy-workit-production.up.railway.app` (we stay on the Railway domain; no custom domain needed). **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Production login works, and a webhook sent by Hevy itself was received and stored (29 Dec), with no error recorded. **Phase 4 is in progress**: login page, exercise picker, challenge creation, time limit (days/hours/minutes), invite link + Web Share, accept + consent, stop-sharing, delivery-path decision, Path A slot and queue are done. **Phase 5 (completion for the slot) code is done**, tested with a fake Hevy; confirmed on the live app with a real workout, slot reuse and queue included (29 Dec). **Phase 6 was changed**: instead of pinned notes, a friend at 4/4 routines is asked to free one or go Pro, and the challenge waits. The dropped version is in a local git stash on the Mac. Next: Phase 7 (push + inbox, no email). The local and live apps have separate databases, so each makes its own slot routine; use `vibetrainer` on the live app only.
 
 **Repo state**
 - `src/`: the real app. `app.ts` (routes), `server.ts` (entry point), `config.ts` (env), `db/` (schema, client, migrate). `drizzle/` holds the generated migrations, `test/` the tests.
@@ -14,9 +14,8 @@ Claude Code can't read the planning conversation, so this file carries its conte
   - Phase 4 so far: `challenges/metrics.ts` (which targets each exercise type allows, limits) and `challenges/format.ts` are shared with the web app. `challenges/catalog.ts` keeps Hevy's built-in exercises in memory for 24 h. `challenges/routes.ts` has `GET /api/exercises`, `GET/POST /api/challenges`. New challenges have status `pending` until someone accepts.
   - `challenges/invites.ts`: invite links (one per challenge, 14 days, first to accept takes it; the sender can renew an expired one), accept with consent, and `/api/sharing` for the recipient to change or stop sharing. **Any code that shows results to a sender must check `pairs.sharing_enabled` and `share_level`.** Login returns to the invite through `?next=/i/<token>` (only that path is allowed).
   - `delivery/deliver.ts`: `deliverNext(userId)` brings a user's Hevy account in line with their queue; it is safe to run again at any time, and only the `deliveries` queue worker calls it. **To move someone's queue on, change the challenge's status and call `enqueueDelivery(userId)`.** `sweep` runs every minute: marks overdue challenges `missed` and queues a delivery for anyone behind.
-  - `delivery/slot.ts`: builds the routine and creates or updates the slot. A failed delivery sets `users.delivery_error` (`hevy` = can retry, `reconnect` = must log in), which stops the sweep retrying it; the user's "Try again" or a new login clears it.
-  - `no_slot` challenges only show their targets in our app until Phase 6 adds pinned notes and the "I'm starting" button.
-  - `matching/slot.ts`: finds the challenge that was in the slot when the workout started and finishes it. A `missed` challenge can still become completed if the workout started before the deadline. `matching/score.ts`: the scoring rules; Phase 6 should reuse `scoreWorkout`.
+  - `delivery/slot.ts`: builds the routine and creates or updates the slot. A failed delivery sets `users.delivery_error` (`hevy` = can retry, `reconnect` = must log in, `full` = no free routine), which stops the sweep retrying it; the user's "Try again" or a new login clears it.
+  - `matching/slot.ts`: finds the challenge that was in the slot when the workout started and finishes it. A `missed` challenge can still become completed if the workout started before the deadline. `matching/score.ts`: the scoring rules.
   - `challenges.result` keeps the recipient's real sets. `GET /api/challenges` strips them for the sender unless `share_level` is `detailed`. **For Phase 8 (data deletion): clear `result` and `completed_workout_id` too, because deleting a user only empties `recipient_id`.**
   - `web/`: the React app, built by Vite into `dist/web` and served by the same server (`src/web.ts`). Weights are stored in kg and shown in the user's units; distances are km/m only.
   - Not supported in challenges: the two stair-machine exercises (custom metric).
@@ -45,28 +44,28 @@ Claude Code can't read the planning conversation, so this file carries its conte
 3. `.secrets/` (tokens) doesn't transfer: re-run `npm run spike:login -- <label>` if you need the spike. Tokens last 1 h anyway.
 4. Postgres without Docker: use **Railway's Postgres** (the same one prod will use, or a second "dev" database in the project) or a free Neon database, and put its URL in `DATABASE_URL`.
 
-**Phase 1 plan (done 29 Dec on the Railway domain; only the custom domain remains)**
+**Phase 1 plan (done 29 Dec, on the Railway domain)**
 1. Owner: buy the domain; create a Railway account; create the GitHub repo and push `main`.
 2. ✅ (27 Dec) Claude: `src/` Hono server with `/health`, Drizzle + Postgres config, first migration (`users`, `oauth_tokens`), `npm run dev`/`build`/`start` scripts, Railway config.
 3. Owner + Claude: Railway project from the GitHub repo + Postgres plugin; set `DATABASE_URL` on the app service to `${{Postgres.DATABASE_URL}}` (Railway sets `PORT`), plus `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET`, `HEVY_REDIRECT_URI`, `APP_BASE_URL`, `SESSION_SECRET` and `ENCRYPTION_KEY`: from Phase 2 on the server won't start without them. Generate new secrets for prod; custom domain `app.<domain>` (CNAME at the registrar); check `https://app.<domain>/health`.
 4. Then in the Hevy developer portal add the prod redirect `https://app.<domain>/auth/hevy/callback`. `/webhooks/hevy` now exists (Phase 3), so set the webhook URL once the deployed `/health` works.
 
 **Decisions made this session**
-- Path C: always add our pinned note next to the user's (notes stack); never edit or delete a note we didn't create.
+- Path C (pinned notes) was dropped on 29 Dec; see CLAUDE.md.
 - App name in the Hevy portal: avoid "Hevy" in the name (endorsement rule); check what was actually entered before the review submission.
 
 ## Why the design looks the way it does
 - **Our own PWA, not a Hevy plugin.** Hevy has no plugin surface. Users connect via OAuth (disconnect in Hevy → "Apps and AI plugins"). Native apps were rejected because App Store review and TestFlight for judges won't fit before 16 Jan.
-- **No Hevy push or messaging API exists.** That's why we built our own notifications. Telegram was rejected (not everyone has it). The channels are Web Push + email + an in-app inbox.
+- **No Hevy push or messaging API exists.** That's why we built our own notifications. Telegram was rejected (not everyone has it). The channels are Web Push + an in-app inbox. Email was dropped on 29 Dec to avoid a domain and another account.
 - **No "start a live/empty workout" API.** `POST /v1/workouts` only saves finished workouts. The routine slot is how we pre-fill a workout.
 - **Free accounts are capped at 4 routines** (the API returns 403 `routine-limit-exceeded`), and there's no DELETE for routines. So:
   - **Path A:** one reusable "challenge slot" routine, updated with `PUT` for each challenge. Costs 1 slot.
-  - **Path C:** for users at 4/4 or who opt out. Pinned notes show the targets inside Hevy, plus an "I'm starting" tap in our app for matching. Costs 0 slots.
+  - **Path C** (pinned notes for users at 4/4) was dropped on 29 Dec: they are asked to free a routine or go Pro.
   - Chosen automatically per recipient; the user can override.
 - **Logging workouts inside our app (option D) was rejected.** It rebuilds Hevy's logger (a non-goal) and judges may see it as competing with Hevy.
 - **Scopes are chosen generously** (`read-workout`, `modify-routine`, `modify-exercise`, `read-profile`) so a scope change doesn't force a re-review and re-consent. Left out: `modify-workout` (unused, alarming to users) and body measurements (GDPR health data).
 - **One active challenge per recipient, the rest queued.** The due date counts from activation, so queued challenges don't expire unseen.
-- **Fuzzy "fallback" matching was dropped.** Path A matches exactly on `routine_id`. Path C matches only inside a window the user opens explicitly.
+- **Fuzzy "fallback" matching was dropped.** We match exactly on `routine_id`.
 - **Positioning:** friends, couples and gym partners. Not coaches, because that overlaps Hevy Coach, Hevy's own paid product.
 - **Competition angle:**
   - Likely main category: Best Utility. Or Funniest Idea if it leans playful; decide before polishing.
@@ -78,7 +77,7 @@ Claude Code can't read the planning conversation, so this file carries its conte
 Questions 1 and 2 haven't been answered by Hevy. Owner's decision (29 Dec): build as if both are yes; still worth asking before the review submission.
 
 1. Hevy Discord: is a sender seeing a completion summary (with recipient consent + a stop-sharing option) fine under Developer Terms clause 5?
-2. Hevy Discord: is creating and deleting pinned notes on a user's exercise templates acceptable?
+2. ~~Hevy Discord: pinned notes~~ (no longer used).
 3. Phase 0 checks (a)–(g) in CLAUDE.md, especially:
    - (b) PUT keeps the routine id
    - (d) a workout started after a PUT carries the routine_id
@@ -91,15 +90,13 @@ Questions 1 and 2 haven't been answered by Hevy. Owner's decision (29 Dec): buil
 4. Main award category: Utility or Funniest Idea?
 
 ## Setup status (tick as you go)
-- [ ] Domain bought: `__________`
 - [x] Railway project + Postgres + service on `https://hevy-workit-production.up.railway.app` (29 Dec)
-- [ ] Move to `app.<domain>`: update `APP_BASE_URL` and `HEVY_REDIRECT_URI` in Railway, and the redirect, webhook and privacy URLs in the Hevy portal
 - [x] Hevy OAuth app created (25 Dec); client id/secret in local `.env`
   - [x] Redirect (local, accepted): `http://localhost:3000/auth/hevy/callback`
   - [x] Redirect (prod): `https://hevy-workit-production.up.railway.app/auth/hevy/callback`
   - [x] Webhook: `https://hevy-workit-production.up.railway.app/webhooks/hevy` (repeated failures make Hevy remove the URL, so check it after any outage)
-  - Privacy: `https://app.<domain>/privacy`
-- [ ] Resend account + domain DNS verified
+  - Privacy: `https://hevy-workit-production.up.railway.app/privacy`
+- [ ] In the Hevy portal, change the exercise permission to read-only before the review
 - [ ] Test accounts: sender / free <4 routines / free at 4 routines / demo sender (4 of 10 pre-review slots)
   - [x] free at 4/4: `duckie258` (the user's real account), connected 25 Dec
   - [x] free <4: `vibetrainer` (test account; now has the `🎯 Challenges` folder + 1 slot routine), connected 25 Dec

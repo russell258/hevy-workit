@@ -13,11 +13,11 @@ export type Challenge = {
 };
 
 export type InviteLink = { token: string; expiresAt: string };
-type Progress = { deliveryPath: "slot" | "no_slot" | null; dueAt: string | null; completedAt: string | null; result: ChallengeResult | null; place: number | null };
+type Progress = { dueAt: string | null; completedAt: string | null; result: ChallengeResult | null; place: number | null };
 export type ReceivedChallenge = Challenge & Progress & { sender: string };
-export type SentChallenge = Challenge & Omit<Progress, "deliveryPath"> & { recipient: string | null; invite: InviteLink | null };
-export type Challenges = { sent: SentChallenge[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | null };
-export type Forecast = { forecast: "has_slot" | "room" | "full"; keepSlots: boolean };
+export type SentChallenge = Challenge & Progress & { needsSlot: boolean; recipient: string | null; invite: InviteLink | null };
+export type Challenges = { sent: SentChallenge[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | "full" | null };
+export type Forecast = { forecast: "has_slot" | "room" | "full" };
 
 export type Invite =
   | { state: "taken" }
@@ -73,9 +73,9 @@ export const api = {
   createChallenge: (challenge: NewChallenge) => request<Challenge>("/api/challenges", challenge),
   renewInvite: (challengeId: string) => request<InviteLink>(`/api/challenges/${challengeId}/invite`, {}),
   invite: (token: string) => request<Invite>(`/api/invites/${encodeURIComponent(token)}`),
-  acceptInvite: (token: string, choice: { sharing: Sharing; keepSlots: boolean }) =>
+  acceptInvite: (token: string, sharing: Sharing) =>
     request<void>(`/api/invites/${encodeURIComponent(token)}/accept`, {
-      ...choice,
+      sharing,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   forecast: () => request<Forecast>("/api/delivery"),

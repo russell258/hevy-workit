@@ -24,11 +24,10 @@ export function createDeliveryRoutes({ db, sessions, tokens, hevy, enqueueDelive
   app.get("/api/delivery", auth, async (c) => {
     const [user] = await db.select().from(users).where(eq(users.id, c.var.user.id));
     const token = await tokens.getAccessToken(c.var.user.id);
-    const keepSlots = user!.deliveryMode === "no_slot";
     if (user!.slotRoutineId && (await hevy.routineExists(token, user!.slotRoutineId))) {
-      return c.json({ forecast: "has_slot", keepSlots });
+      return c.json({ forecast: "has_slot" });
     }
-    return c.json({ forecast: (await looksFull(hevy, token)) ? "full" : "room", keepSlots });
+    return c.json({ forecast: (await looksFull(hevy, token)) ? "full" : "room" });
   });
 
   app.post("/api/delivery/retry", auth, async (c) => {

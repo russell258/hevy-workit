@@ -50,6 +50,13 @@
       "when": 1798538431187,
       "tag": "0006_results",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798542758213,
+      "tag": "0007_free_slot",
+      "breakpoints": true
     }
   ]
 }

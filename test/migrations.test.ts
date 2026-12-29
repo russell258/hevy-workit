@@ -12,7 +12,7 @@ beforeAll(async () => {
 
 test("hevy_user_id is unique and deleting a user deletes their tokens", async () => {
   const [user] = await db.insert(users).values({ hevyUserId: "h1", username: "sam" }).returning();
-  expect(user).toMatchObject({ deliveryMode: "auto", isPro: false });
+  expect(user).toMatchObject({ units: "kg", isPro: false });
   await expect(db.insert(users).values({ hevyUserId: "h1", username: "alex" })).rejects.toThrow();
 
   await db

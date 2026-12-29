@@ -106,3 +106,5 @@ label > input:not([type="radio"]), label > textarea { display: block; margin-top
 .targets .outcome { font-weight: 600; }
 .targets .hit { color: var(--accent); }
 .targets .missed { color: var(--danger); }
+
+.page p a { color: var(--accent); }

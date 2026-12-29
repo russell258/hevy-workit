@@ -38,7 +38,6 @@ function isTimeZone(value: string): boolean {
 
 const acceptSchema = z.object({
   sharing: z.enum(["summary", "detailed"]),
-  keepSlots: z.boolean().default(false),
   timeZone: z.string().max(64).refine(isTimeZone).optional(),
 });
 const sharingSchema = z.object({ sharing: z.enum(["none", "summary", "detailed"]) });
@@ -111,11 +110,8 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
         .update(challenges)
         .set({ pairId: pair!.id, recipientId: me, status: "queued" })
         .where(eq(challenges.id, invite.challengeId));
-      const { keepSlots, timeZone } = parsed.data;
-      await tx
-        .update(users)
-        .set({ deliveryMode: keepSlots ? "no_slot" : "auto", ...(timeZone && { timeZone }) })
-        .where(eq(users.id, me));
+      const { timeZone } = parsed.data;
+      if (timeZone) await tx.update(users).set({ timeZone }).where(eq(users.id, me));
       return "accepted" as const;
     });
 
