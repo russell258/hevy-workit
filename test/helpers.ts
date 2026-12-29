@@ -17,6 +17,7 @@ export async function setup() {
   const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam",
     routines: new Map<string, any>(),
     folders: [] as { id: number; title: string }[],
+    workout: null as any,
     routineStatus: 200,
     routineLimit: 4,
   };
@@ -49,7 +50,9 @@ export async function setup() {
       return Response.json({ data: { id: `hevy-${hevyState.username}`, username: hevyState.username, weight_unit: "kg", is_pro: false } });
     }
     if (url.startsWith("https://api.hevyapp.com/v1/workouts/")) {
-      return Response.json({ id: url.split("/").pop(), exercises: [] }, { status: hevyState.workoutStatus });
+      return Response.json(hevyState.workout ?? { id: url.split("/").pop(), routine_id: null, exercises: [] }, {
+        status: hevyState.workoutStatus,
+      });
     }
     if (url.startsWith("https://api.hevyapp.com/v1/exercise_templates")) {
       hevyState.catalogRequests++;
@@ -97,5 +100,6 @@ export async function setup() {
     webhookSecret: "shh",
     enqueueWorkoutEvent: async (id) => enqueued.push(id),
   });
-  return { app, db, hevy, enqueued, deliveries, tokens, cipher, hevyState };
+  const enqueueDelivery = async (id: string) => deliveries.push(id);
+  return { app, db, hevy, enqueued, deliveries, enqueueDelivery, tokens, cipher, hevyState };
 }

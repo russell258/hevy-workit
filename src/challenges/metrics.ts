@@ -26,6 +26,15 @@ export type Sharing = "none" | "summary" | "detailed";
 
 export type ChallengeSpec = { exercises: ChallengeExercise[] };
 
+export type Outcome = "hit" | "partly" | "missed";
+
+export type LoggedSet = Partial<Record<Metric, number>>;
+
+/** `sets` holds the recipient's real numbers. Senders only get it when the recipient shares details. */
+export type ExerciseResult = { templateId: string; outcome: Outcome; sets?: LoggedSet[] };
+
+export type ChallengeResult = { exercises: ExerciseResult[] };
+
 export type Exercise = {
   id: string;
   title: string;

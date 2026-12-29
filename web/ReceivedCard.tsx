@@ -6,7 +6,13 @@ import { ChallengeDetails } from "./ChallengeDetails.tsx";
 /** First in line but not in Hevy yet. */
 export const isLoading = (c: ReceivedChallenge) => c.status === "queued" && c.place === 1;
 
-const ENDED: Record<string, string> = { declined: "Declined", missed: "Missed", cancelled: "Cancelled" };
+const ENDED: Record<string, string> = {
+  completed: "Done, every target hit",
+  partial: "Done, partly hit",
+  declined: "Declined",
+  missed: "Missed",
+  cancelled: "Cancelled",
+};
 
 type Props = {
   challenge: ReceivedChallenge;
@@ -35,7 +41,7 @@ export function ReceivedCard({ challenge: c, units, deliveryError, onChange }: P
   const tag =
     c.status === "active" && c.dueAt
       ? `Due ${formatDue(new Date(c.dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone)}`
-      : isLoading(c) ? "Up next" : c.status === "queued" ? `#${c.place} in your queue` : (ENDED[c.status] ?? "Finished");
+      : isLoading(c) ? "Up next" : c.status === "queued" ? `#${c.place} in your queue` : ENDED[c.status];
 
   return (
     <li className={open ? "card" : "card ended"}>

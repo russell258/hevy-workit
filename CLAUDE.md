@@ -63,6 +63,12 @@ Each event fans out to all of these channels:
 
 The first invite is sent by the sender over any messenger they already use (Web Share API / copy link). After that, everything goes through push and email.
 
+## Scoring
+- A set counts when it reaches every target. Warm-up sets are ignored. Slack: 0.25 kg and 1% of distance, for unit rounding.
+- Time alone is a minimum (plank); time with a distance is a limit (5 km in 25 min). For assisted exercises the weight is a maximum.
+- Exercise: **hit** = enough counting sets, **partly** = done but not enough, **missed** = not done.
+- Challenge: `completed` = every exercise hit, otherwise `partial`. Either one ends the challenge. A workout with none of its exercises is ignored.
+
 ## Sharing & consent (Developer Terms clause 5)
 - By default the sender sees: status, completion date, and per exercise hit / partly hit / missed.
 - The recipient can opt in to sharing their actual sets and weights.

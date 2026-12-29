@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { ChallengeSpec } from "../challenges/metrics.ts";
+import type { ChallengeResult, ChallengeSpec } from "../challenges/metrics.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -104,6 +104,9 @@ export const challenges = pgTable(
     deliveryPath: deliveryPath("delivery_path"),
     activatedAt: timestamptz("activated_at"),
     dueAt: timestamptz("due_at"),
+    completedAt: timestamptz("completed_at"),
+    completedWorkoutId: text("completed_workout_id"),
+    result: jsonb("result").$type<ChallengeResult>(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (t) => [

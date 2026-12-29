@@ -1,4 +1,4 @@
-import type { ChallengeExercise } from "./metrics.ts";
+import type { ChallengeExercise, LoggedSet } from "./metrics.ts";
 
 const KG_PER_LB = 0.45359237;
 
@@ -57,4 +57,16 @@ export function formatTargets(exercise: ChallengeExercise, units: string): strin
     weight &&
     (type === "bodyweight_weighted" ? ` + ${weight}` : type === "bodyweight_assisted" ? `, max ${weight} assist` : ` @ ${weight}`);
   return `${sets} × ${effort}${load}`;
+}
+
+/** e.g. "10 @ 80 kg". */
+export function formatSet({ reps, weightKg, distanceMeters, durationSeconds }: LoggedSet, units: string): string {
+  const effort = [
+    reps !== undefined && String(reps),
+    distanceMeters !== undefined && formatDistance(distanceMeters),
+    durationSeconds !== undefined && formatDuration(durationSeconds),
+  ]
+    .filter(Boolean)
+    .join(" in ");
+  return [effort, weightKg !== undefined && formatWeight(weightKg, units)].filter(Boolean).join(" @ ");
 }

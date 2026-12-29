@@ -10,7 +10,7 @@ import { challenges, invites, pairs, users } from "../db/schema.ts";
 import { newInviteToken } from "./invites.ts";
 import { queueOrder } from "../delivery/deliver.ts";
 import type { ExerciseCatalog } from "./catalog.ts";
-import { LIMITS, targetsProblem, type ChallengeExercise } from "./metrics.ts";
+import { LIMITS, targetsProblem, type ChallengeExercise, type ChallengeResult } from "./metrics.ts";
 
 export type ChallengeDeps = {
   db: Db;
@@ -50,6 +50,9 @@ const summary = {
   createdAt: challenges.createdAt,
 };
 
+const outcomesOnly = (result: ChallengeResult | null): ChallengeResult | null =>
+  result && { exercises: result.exercises.map(({ templateId, outcome }) => ({ templateId, outcome })) };
+
 export function createChallengeRoutes({ db, sessions, tokens, catalog }: ChallengeDeps) {
   const app = new Hono();
   const auth = requireUser(db, sessions);
@@ -76,6 +79,8 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
     const progress = {
       deliveryPath: challenges.deliveryPath,
       dueAt: challenges.dueAt,
+      completedAt: challenges.completedAt,
+      result: challenges.result,
       place: waiting.place,
     };
     const [sentRows, received, [account]] = await Promise.all([
@@ -85,6 +90,7 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
           ...progress,
           recipient: users.username,
           sharing: pairs.sharingEnabled,
+          shareLevel: pairs.shareLevel,
           invite: { token: invites.token, expiresAt: invites.expiresAt },
         })
         .from(challenges)
@@ -108,8 +114,10 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
       db.select({ deliveryError: users.deliveryError }).from(users).where(eq(users.id, me)),
     ]);
     // After "stop sharing" the sender learns nothing more about how it's going.
-    const sent = sentRows.map(({ sharing, deliveryPath: _, ...row }) =>
-      sharing === false ? { ...row, status: "hidden", dueAt: null, place: null } : row,
+    const sent = sentRows.map(({ sharing, shareLevel, deliveryPath: _, ...row }) =>
+      sharing === false
+        ? { ...row, status: "hidden", dueAt: null, place: null, completedAt: null, result: null }
+        : { ...row, result: shareLevel === "detailed" ? row.result : outcomesOnly(row.result) },
     );
     return c.json({ sent, received, deliveryError: account!.deliveryError });
   });

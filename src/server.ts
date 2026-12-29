@@ -29,7 +29,9 @@ const sessions = createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BA
 
 await runMigrations(db);
 const queue = await startQueue(databaseUrl);
-await queue.onWorkoutEvent((eventId) => processWorkoutEvent({ db, tokens, hevy }, eventId));
+await queue.onWorkoutEvent((eventId) => 
+  processWorkoutEvent({ db, tokens, hevy, enqueueDelivery: queue.enqueueDelivery }, eventId),
+);
 await queue.onDelivery((userId) => deliverNext({ db, tokens, hevy }, userId));
 await queue.onSweep(() => sweep(db));
 

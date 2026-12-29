@@ -1,4 +1,4 @@
-import type { ChallengeSpec, Exercise, Sharing, Targets } from "../src/challenges/metrics.ts";
+import type { ChallengeResult, ChallengeSpec, Exercise, Sharing, Targets } from "../src/challenges/metrics.ts";
 
 export type Me = { id: string; username: string; isPro: boolean; units: string };
 
@@ -13,7 +13,7 @@ export type Challenge = {
 };
 
 export type InviteLink = { token: string; expiresAt: string };
-type Progress = { deliveryPath: "slot" | "no_slot" | null; dueAt: string | null; place: number | null };
+type Progress = { deliveryPath: "slot" | "no_slot" | null; dueAt: string | null; completedAt: string | null; result: ChallengeResult | null; place: number | null };
 export type ReceivedChallenge = Challenge & Progress & { sender: string };
 export type SentChallenge = Challenge & Omit<Progress, "deliveryPath"> & { recipient: string | null; invite: InviteLink | null };
 export type Challenges = { sent: SentChallenge[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | null };

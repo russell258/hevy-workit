@@ -10,6 +10,8 @@ import { SharingSettings } from "./SharingSettings.tsx";
 const RELOAD_MS = 2000;
 const localDue = (dueAt: string) => formatDue(new Date(dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+const hits = (c: SentChallenge) => c.result?.exercises.filter((r) => r.outcome === "hit").length ?? 0;
+
 function sentStatus(c: SentChallenge): string {
   const who = c.recipient ?? "your friend";
   switch (c.status) {
@@ -19,7 +21,8 @@ function sentStatus(c: SentChallenge): string {
     case "declined": return `Declined by ${who}`;
     case "missed": return `Missed by ${who}`;
     case "hidden": return `${who} stopped sharing`;
-    default: return `Finished by ${who}`;
+    case "partial": return `${who} hit ${hits(c)} of ${c.spec.exercises.length}`;
+    default: return `${who} hit every target`;
   }
 }
 
@@ -84,6 +87,7 @@ export function Home({ units }: { units: string }) {
                 </div>
                 <ChallengeDetails challenge={c} units={units} />
                 {c.dueAt && c.status === "active" && <p className="small">Due {localDue(c.dueAt)}</p>}
+                {c.completedAt && <p className="small">Finished {localDue(c.completedAt)}</p>}
                 {c.status === "pending" && <SendButton challenge={c} />}
               </li>
             ))}
