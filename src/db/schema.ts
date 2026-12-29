@@ -138,3 +138,45 @@ export const slotLoads = pgTable(
   },
   (t) => [index().on(t.userId)],
 );
+
+/** The in-app inbox, and the outbox for pushes: pushedAt is null until a push was attempted. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    readAt: timestamptz("read_at"),
+    pushedAt: timestamptz("pushed_at"),
+  },
+  (t) => [unique().on(t.userId, t.challengeId, t.kind), index().on(t.userId, t.createdAt)],
+);
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+/** Values the app makes for itself. Secrets in here are encrypted with ENCRYPTION_KEY. */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

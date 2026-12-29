@@ -38,6 +38,8 @@ export type NewChallenge = {
   exercises: (Targets & { templateId: string })[];
 };
 
+export type Notification = { id: string; title: string; body: string; createdAt: string; readAt: string | null };
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -78,6 +80,11 @@ export const api = {
       sharing,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
+  notifications: () => request<{ items: Notification[] }>("/api/notifications").then((r) => r.items),
+  markRead: (ids: string[]) => request<void>("/api/notifications/read", { ids }),
+  pushKey: () => request<{ publicKey: string }>("/api/push/key"),
+  subscribe: (subscription: PushSubscriptionJSON) => request<void>("/api/push/subscribe", subscription),
+  unsubscribe: (endpoint: string) => request<void>("/api/push/unsubscribe", { endpoint }),
   forecast: () => request<Forecast>("/api/delivery"),
   retryDelivery: () => request<void>("/api/delivery/retry", {}),
   decline: (challengeId: string) => request<void>(`/api/challenges/${challengeId}/decline`, {}),

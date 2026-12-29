@@ -33,18 +33,20 @@ Changed 29 Dec: there is **one** path. "Path C" (pinned notes for people without
 
 ## Notifications (no Telegram)
 Each event goes to both channels. **No email** (owner's decision, 29 Dec: it needs a domain and another account; the Railway domain is enough for push).
-1. **Web Push** from the PWA (VAPID, service worker). Android and desktop work directly. iPhone needs "Add to Home Screen" (iOS 16.4+); onboarding must guide that.
+1. **Web Push** from the PWA (VAPID, service worker). The app makes its own VAPID keys and keeps them encrypted in `app_settings`; losing them (or `ENCRYPTION_KEY`) means everyone must turn notifications on again. Android and desktop work directly. iPhone needs "Add to Home Screen" (iOS 16.4+); onboarding must guide that.
 2. **In-app inbox** (`notifications` table).
 
 | Event | Recipient | Sender |
 |---|---|---|
-| Invite opened / accepted | | ✅ "Sam accepted" |
-| Challenge became active | ✅ "New challenge from Alex: in your Hevy routines" | ✅ "Now active for Sam" |
-| Queued behind another | ✅ "#2 in your queue" | ✅ "Queued #2 for Sam" |
-| Due tomorrow | ✅ reminder | |
-| Completed / partial | ✅ "Done! Alex has been told" | ✅ "Sam finished: 3/4 targets hit 💪" |
-| Missed (expired) | ✅ | ✅ (with a "resend" button) |
-| No free routine | ✅ "Free up a routine to start" | ✅ "Sam needs a free routine" |
+| Accepted (says if it's queued) | | ✅ |
+| Active, now in Hevy | ✅ | |
+| No free routine | ✅ | ✅ |
+| Due soon (1 day ahead; a quarter of the time for shorter ones; none under 1 h) | ✅ | |
+| Finished (targets hit) | ✅ | ✅ |
+| Missed | ✅ | ✅ |
+| Declined | | ✅ |
+
+Each event is sent once per person and challenge. Senders get nothing after "stop sharing".
 
 The first invite is sent by the sender over any messenger they already use (Web Share API / copy link). After that, everything goes through push and the inbox.
 
@@ -109,10 +111,11 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - `slot_loads` (id, user_id, challenge_id, loaded_at, unloaded_at)
 - `webhook_events` (workout_id + user_id unique, received_at, processed_at, error)
 - `push_subscriptions` (id, user_id, endpoint unique, p256dh, auth). Delete on 404/410.
-- `notifications` (id, user_id, kind, payload jsonb, read_at, created_at)
+- `notifications` (id, user_id, challenge_id, kind, title, body, read_at, pushed_at, created_at; unique per user + challenge + kind)
+- `app_settings` (key, value)
 
 ## Env vars (never commit; `.env.example` lists names only)
-`DATABASE_URL, HEVY_CLIENT_ID, HEVY_CLIENT_SECRET, HEVY_REDIRECT_URI, APP_BASE_URL, SESSION_SECRET, ENCRYPTION_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, DEMO_SENDER_HEVY_USER_ID`
+`DATABASE_URL, HEVY_CLIENT_ID, HEVY_CLIENT_SECRET, HEVY_REDIRECT_URI, APP_BASE_URL, SESSION_SECRET, ENCRYPTION_KEY, DEMO_SENDER_HEVY_USER_ID`
 
 ## Build phases (in order; each ends testable)
 0. **Spike (go/no-go):** a script does the OAuth flow for one account and saves real responses (tokens removed) to `fixtures/`. It checks:

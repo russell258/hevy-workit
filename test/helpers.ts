@@ -97,6 +97,7 @@ export async function setup() {
     sessions: createSessions("x".repeat(32), false),
     catalog: createExerciseCatalog(hevy),
     enqueueDelivery: async (id) => deliveries.push(id),
+    pushPublicKey: "public-key",
     webhookSecret: "shh",
     enqueueWorkoutEvent: async (id) => enqueued.push(id),
   });

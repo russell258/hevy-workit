@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatDue } from "../src/challenges/format.ts";
 import { api, type Challenges, type SentChallenge } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
+import { PushSetup } from "./PushSetup.tsx";
 import { ReceivedCard, isLoading } from "./ReceivedCard.tsx";
 import { navigate } from "./router.ts";
 import { SendButton } from "./SendButton.tsx";
@@ -66,6 +67,7 @@ export function Home({ units }: { units: string }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!challenges && !error && <p className="muted">Loading…</p>}
+      {challenges && challenges.sent.length + challenges.received.length > 0 && <PushSetup prompt />}
       {challenges && challenges.received.length > 0 && (
         <section aria-labelledby="received">
           <h2 id="received">For you</h2>

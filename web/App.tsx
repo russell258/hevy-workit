@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Me } from "./api.ts";
 import { Home } from "./Home.tsx";
+import { InboxPage } from "./InboxPage.tsx";
 import { InvitePage } from "./InvitePage.tsx";
 import { NewChallengePage } from "./NewChallengePage.tsx";
+import { turnOffPush } from "./push.ts";
 import { navigate, usePath } from "./router.ts";
 
 const LOGIN_URL = "/auth/hevy/start";
@@ -15,6 +17,25 @@ export function App() {
   useEffect(() => {
     api.me().then(setMe, (err: ApiError) => (err.status === 401 ? setMe(null) : setError(err.message)));
   }, []);
+
+  const [unread, setUnread] = useState(0);
+  const countUnread = useCallback(() => {
+    api.notifications().then((all) => setUnread(all.filter((n) => !n.readAt).length), () => {});
+  }, []);
+  const signedIn = Boolean(me);
+  useEffect(() => {
+    if (!signedIn) return;
+    countUnread();
+    const onVisible = () => document.visibilityState === "visible" && countUnread();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedIn, path, countUnread]);
+
+  async function logOut() {
+    // This device must stop getting this person's notifications, but that can't block logging out.
+    await turnOffPush().catch(() => {});
+    await api.logout().then(() => setMe(null), () => {});
+  }
 
   if (error) {
     return (
@@ -32,12 +53,17 @@ export function App() {
     <>
       <header className="topbar">
         <a className="brand" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Workout Challenge</a>
-        <button className="link" onClick={() => api.logout().then(() => setMe(null), () => {})}>
-          Log out {me.username}
-        </button>
+        <nav>
+          <a className="link" href="/inbox" onClick={(e) => { e.preventDefault(); navigate("/inbox"); }}>
+            Inbox{unread > 0 && <span className="count" aria-label={`${unread} new`}>{unread}</span>}
+          </a>
+          <button className="link" onClick={logOut}>Log out {me.username}</button>
+        </nav>
       </header>
       {inviteToken ? (
         <InvitePage token={inviteToken} me={me} />
+      ) : path === "/inbox" ? (
+        <InboxPage onRead={countUnread} />
       ) : path === "/new" ? (
         <NewChallengePage units={me.units} />
       ) : (

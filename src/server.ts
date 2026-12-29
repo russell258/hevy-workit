@@ -12,6 +12,7 @@ import { deliverNext, sweep } from "./delivery/deliver.ts";
 import { createHevyClient } from "./hevy/client.ts";
 import { createHevyOAuth } from "./hevy/oauth.ts";
 import { processWorkoutEvent } from "./hevy/processWorkoutEvent.ts";
+import { loadPushKeys, pushPending } from "./notify/push.ts";
 import { startQueue } from "./queue.ts";
 import { serveWebApp } from "./web.ts";
 
@@ -24,16 +25,27 @@ const oauth = createHevyOAuth({
   redirectUri: requireEnv("HEVY_REDIRECT_URI"),
 });
 const hevy = createHevyClient();
-const tokens = createTokenStore(db, oauth, createTokenCipher(requireEnv("ENCRYPTION_KEY")));
-const sessions = createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BASE_URL").startsWith("https://"));
+const cipher = createTokenCipher(requireEnv("ENCRYPTION_KEY"));
+const tokens = createTokenStore(db, oauth, cipher);
+const baseUrl = requireEnv("APP_BASE_URL");
+const sessions = createSessions(requireEnv("SESSION_SECRET"), baseUrl.startsWith("https://"));
 
 await runMigrations(db);
+const pushKeys = await loadPushKeys(db, cipher);
+// Push services require an https contact address, also when running locally.
+const push = () => pushPending(db, pushKeys, baseUrl.replace(/^http:/, "https:"));
+
 const queue = await startQueue(databaseUrl);
-await queue.onWorkoutEvent((eventId) => 
+await queue.onWorkoutEvent((eventId) =>
   processWorkoutEvent({ db, tokens, hevy, enqueueDelivery: queue.enqueueDelivery }, eventId),
 );
-await queue.onDelivery((userId) => deliverNext({ db, tokens, hevy }, userId));
-await queue.onSweep(() => sweep(db));
+// Accepting, declining and finishing all queue a delivery, so pushing here covers them too.
+await queue.onDelivery((userId) => deliverNext({ db, tokens, hevy }, userId).finally(push));
+await queue.onSweep(async () => {
+  const behind = await sweep(db);
+  await push();
+  return behind;
+});
 
 const app = createApp({
   pingDb: () => pool.query("select 1"),
@@ -43,6 +55,7 @@ const app = createApp({
   tokens,
   sessions,
   catalog: createExerciseCatalog(hevy),
+  pushPublicKey: pushKeys.publicKey,
   webhookSecret: clientSecret,
   enqueueDelivery: queue.enqueueDelivery,
   enqueueWorkoutEvent: queue.enqueueWorkoutEvent,

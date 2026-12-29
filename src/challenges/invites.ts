@@ -7,6 +7,7 @@ import { requireUser } from "../auth/requireUser.ts";
 import type { Sessions } from "../auth/session.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, invites, pairs, users } from "../db/schema.ts";
+import { notify } from "../notify/notify.ts";
 import type { Sharing } from "./metrics.ts";
 
 const INVITE_DAYS = 14;
@@ -112,6 +113,7 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
         .where(eq(challenges.id, invite.challengeId));
       const { timeZone } = parsed.data;
       if (timeZone) await tx.update(users).set({ timeZone }).where(eq(users.id, me));
+      await notify(tx, invite.challengeId, "accepted");
       return "accepted" as const;
     });
 

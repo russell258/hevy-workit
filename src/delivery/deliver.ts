@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import { lostAccess, type TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, slotLoads, users } from "../db/schema.ts";
+import { notify, remindDueSoon } from "../notify/notify.ts";
 import { challengeRoutine, idleRoutine, writeSlot, type SlotHevy } from "./slot.ts";
 
 export type DeliveryDeps = { db: Db; tokens: Pick<TokenStore, "getAccessToken">; hevy: SlotHevy };
@@ -73,7 +74,10 @@ async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise
   const dueAt = new Date(activatedAt.getTime() + next.challenge.dueInMinutes * 60_000);
   const token = await tokens.getAccessToken(userId);
   const routine = challengeRoutine(next.challenge, next.sender, dueAt, user);
-  if (!(await writeSlot({ db, hevy }, token, user, routine))) return "full";
+  if (!(await writeSlot({ db, hevy }, token, user, routine))) {
+    await notify(db, next.challenge.id, "needs_slot");
+    return "full";
+  }
 
   return db.transaction(async (tx) => {
     const loadedAt = new Date();
@@ -84,16 +88,23 @@ async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise
       .set({ status: "active", activatedAt, dueAt })
       .where(and(eq(challenges.id, next.challenge.id), eq(challenges.status, "queued")))
       .returning({ id: challenges.id });
-    return activated.length ? "done" : "again";
+    if (!activated.length) return "again";
+    await notify(tx, next.challenge.id, "active");
+    return "done";
   });
 }
 
-/** Marks overdue challenges as missed, then lists everyone whose Hevy account is behind their queue. */
+/** Marks overdue challenges as missed, sends reminders, then lists everyone whose Hevy account is behind their queue. */
 export async function sweep(db: Db): Promise<string[]> {
-  await db
-    .update(challenges)
-    .set({ status: "missed" })
-    .where(and(eq(challenges.status, "active"), lte(challenges.dueAt, new Date())));
+  await db.transaction(async (tx) => {
+    const missed = await tx
+      .update(challenges)
+      .set({ status: "missed" })
+      .where(and(eq(challenges.status, "active"), lte(challenges.dueAt, new Date())))
+      .returning({ id: challenges.id });
+    for (const { id } of missed) await notify(tx, id, "missed");
+  });
+  await remindDueSoon(db);
   const rows = await db
     .select({ id: users.id })
     .from(users)

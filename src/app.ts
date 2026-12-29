@@ -5,12 +5,14 @@ import { ReconnectRequiredError } from "./auth/tokens.ts";
 import { createChallengeRoutes, type ChallengeDeps } from "./challenges/routes.ts";
 import { createInviteRoutes } from "./challenges/invites.ts";
 import { createDeliveryRoutes, type DeliveryRouteDeps } from "./delivery/routes.ts";
+import { createNotifyRoutes, type NotifyDeps } from "./notify/routes.ts";
 import { HevyApiError } from "./hevy/client.ts";
 import { createWebhookRoutes, type WebhookDeps } from "./hevy/webhook.ts";
 
 export type AppDeps = AuthDeps &
   ChallengeDeps &
   DeliveryRouteDeps &
+  NotifyDeps &
   WebhookDeps & { pingDb: () => Promise<unknown> };
 
 export function createApp({ pingDb, ...deps }: AppDeps) {
@@ -30,6 +32,7 @@ export function createApp({ pingDb, ...deps }: AppDeps) {
   app.route("/", createChallengeRoutes(deps));
   app.route("/", createInviteRoutes(deps));
   app.route("/", createDeliveryRoutes(deps));
+  app.route("/", createNotifyRoutes(deps));
   app.route("/", createWebhookRoutes(deps));
 
   app.onError((err, c) => {

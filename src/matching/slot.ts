@@ -2,6 +2,7 @@ import { and, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { challenges, slotLoads, users } from "../db/schema.ts";
 import type { HevyWorkout } from "../hevy/client.ts";
+import { notify } from "../notify/notify.ts";
 import { scoreWorkout } from "./score.ts";
 
 /** Finishes the challenge that was in the user's slot when this workout started. Returns whether there was one. */
@@ -28,10 +29,14 @@ export async function completeSlotChallenge(db: Db, userId: string, workout: Hev
   if (!score) return false;
 
   // "missed" counts too: the workout started in time but ended after the deadline had passed.
-  const finished = await db
-    .update(challenges)
-    .set({ ...score, completedAt: new Date(workout.end_time), completedWorkoutId: workout.id })
-    .where(and(eq(challenges.id, match.challenge.id), inArray(challenges.status, ["active", "missed"])))
-    .returning({ id: challenges.id });
-  return finished.length > 0;
+  return db.transaction(async (tx) => {
+    const finished = await tx
+      .update(challenges)
+      .set({ ...score, completedAt: new Date(workout.end_time), completedWorkoutId: workout.id })
+      .where(and(eq(challenges.id, match.challenge.id), inArray(challenges.status, ["active", "missed"])))
+      .returning({ id: challenges.id });
+    if (!finished.length) return false;
+    await notify(tx, match.challenge.id, "finished");
+    return true;
+  });
 }

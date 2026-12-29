@@ -6,6 +6,7 @@ import type { TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, users } from "../db/schema.ts";
 import type { HevyClient } from "../hevy/client.ts";
+import { notify } from "../notify/notify.ts";
 import { looksFull } from "./slot.ts";
 
 export type DeliveryRouteDeps = {
@@ -38,17 +39,21 @@ export function createDeliveryRoutes({ db, sessions, tokens, hevy, enqueueDelive
 
   app.post("/api/challenges/:id{[0-9a-f-]{36}}/decline", auth, async (c) => {
     const me = c.var.user.id;
-    const declined = await db
-      .update(challenges)
-      .set({ status: "declined" })
-      .where(
-        and(
-          eq(challenges.id, c.req.param("id")),
-          eq(challenges.recipientId, me),
-          inArray(challenges.status, ["queued", "active"]),
-        ),
-      )
-      .returning({ id: challenges.id });
+    const declined = await db.transaction(async (tx) => {
+      const rows = await tx
+        .update(challenges)
+        .set({ status: "declined" })
+        .where(
+          and(
+            eq(challenges.id, c.req.param("id")),
+            eq(challenges.recipientId, me),
+            inArray(challenges.status, ["queued", "active"]),
+          ),
+        )
+        .returning({ id: challenges.id });
+      for (const { id } of rows) await notify(tx, id, "declined");
+      return rows;
+    });
     if (!declined.length) return c.json({ error: "This challenge can't be declined any more" }, 409);
     await enqueueDelivery(me);
     return c.body(null, 204);
