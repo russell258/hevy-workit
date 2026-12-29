@@ -2,9 +2,9 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { formatDue } from "../challenges/format.ts";
 import type { Db } from "../db/client.ts";
-import { challenges, notifications, pairs, users } from "../db/schema.ts";
+import { challenges, invites, notifications, pairs, users } from "../db/schema.ts";
 
-export type ChallengeEvent = "accepted" | "active" | "needs_slot" | "due_soon" | "finished" | "missed" | "declined";
+export type ChallengeEvent = "invited" | "accepted" | "active" | "needs_slot" | "due_soon" | "finished" | "missed" | "declined";
 
 type Message = { to: "sender" | "recipient"; title: string; body: string };
 
@@ -22,6 +22,8 @@ type Facts = {
 function messages(event: ChallengeEvent, f: Facts): Message[] {
   const to = (who: Message["to"], title: string, body: string): Message => ({ to: who, title, body });
   switch (event) {
+    case "invited":
+      return [to("recipient", `${f.sender} challenged you`, `"${f.title}" is waiting for your answer.`)];
     case "accepted":
       return [
         to("sender", `${f.recipient} accepted "${f.title}"`, f.waiting ? "It's in their queue, behind another challenge." : "Game on."),
@@ -61,10 +63,13 @@ export async function notify(db: Db, challengeId: string, event: ChallengeEvent)
     .select({ challenge: challenges, sender, recipient, sharing: pairs.sharingEnabled })
     .from(challenges)
     .innerJoin(sender, eq(sender.id, challenges.senderId))
-    .innerJoin(recipient, eq(recipient.id, challenges.recipientId))
-    .innerJoin(pairs, eq(pairs.id, challenges.pairId))
+    .leftJoin(invites, eq(invites.challengeId, challenges.id))
+    .innerJoin(recipient, eq(recipient.id, sql`coalesce(${challenges.recipientId}, ${invites.forUserId})`))
+    .leftJoin(pairs, eq(pairs.id, challenges.pairId))
     .where(eq(challenges.id, challengeId));
   if (!row) return;
+  // Without a pair nothing has been accepted yet, so there are no results to hold back.
+  const sharing = row.sharing ?? true;
   const [other] = await db
     .select({ id: challenges.id })
     .from(challenges)
@@ -76,14 +81,14 @@ export async function notify(db: Db, challengeId: string, event: ChallengeEvent)
     title: challenge.title,
     sender: row.sender.username,
     recipient: row.recipient.username,
-    sharing: row.sharing,
+    sharing,
     waiting: other !== undefined && other.id !== challengeId,
     due: challenge.dueAt ? formatDue(challenge.dueAt, row.recipient.timeZone) : "",
     hits: challenge.result?.exercises.filter((e) => e.outcome === "hit").length ?? 0,
     total: challenge.spec.exercises.length,
   };
   const rows = messages(event, facts)
-    .filter((m) => m.to === "recipient" || row.sharing)
+    .filter((m) => m.to === "recipient" || sharing)
     .map(({ to, title, body }) => ({ userId: row[to].id, challengeId, kind: event, title, body }));
   if (rows.length) await db.insert(notifications).values(rows).onConflictDoNothing();
 }

@@ -38,6 +38,7 @@ Each event goes to both channels. **No email** (owner's decision, 29 Dec: it nee
 
 | Event | Recipient | Sender |
 |---|---|---|
+| Challenged directly | ✅ | |
 | Accepted (says if it's queued) | | ✅ |
 | Active, now in Hevy | ✅ | |
 | No free routine | ✅ | ✅ |
@@ -48,7 +49,7 @@ Each event goes to both channels. **No email** (owner's decision, 29 Dec: it nee
 
 Each event is sent once per person and challenge. Senders get nothing after "stop sharing".
 
-The first invite is sent by the sender over any messenger they already use (Web Share API / copy link). After that, everything goes through push and the inbox.
+The first invite is sent by the sender over any messenger they already use (Web Share API / copy link). After a first accepted challenge, either person can send to the other directly ("Send to"); it still has to be accepted. No username search, so strangers can't send challenges. After that, everything goes through push and the inbox.
 
 ## Scoring
 - A set counts when it reaches every target. Warm-up sets are ignored. Slack: 0.25 kg and 1% of distance, for unit rounding.
@@ -103,10 +104,10 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - Publish `/privacy`. No Hevy logo; don't suggest Hevy endorses the app.
 
 ## Data model (first pass)
-- `users` (id, hevy_user_id unique, username, profile_pic, is_pro, units, slot_routine_id?, slot_folder_id?, time_zone?, delivery_error?: hevy|reconnect|full, created_at)
+- `users` (id, hevy_user_id unique, username, is_pro, units, slot_routine_id?, slot_folder_id?, time_zone?, delivery_error?: hevy|reconnect|full, slot_needs_clearing, disconnected_at?, created_at)
 - `oauth_tokens` (user_id PK, access_token_enc, refresh_token_enc, expires_at, scopes, updated_at). Encrypted with `ENCRYPTION_KEY`.
 - `pairs` (id, sender_id, recipient_id, share_level: summary|detailed, sharing_enabled, consented_at, created_at)
-- `invites` (id, challenge_id unique, token unique, expires_at, accepted_by?, accepted_at?)
+- `invites` (id, challenge_id unique, token unique, for_user_id?, expires_at, accepted_by?, accepted_at?)
 - `challenges` (id, sender_id, pair_id and recipient_id (set on accept; at most one active per recipient), title, message, spec jsonb, due_in_minutes (up to 30 days 23 h 59 min), due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, activated_at, completed_workout_id, completed_at, result jsonb)
 - `slot_loads` (id, user_id, challenge_id, loaded_at, unloaded_at)
 - `webhook_events` (workout_id + user_id unique, received_at, processed_at, error)

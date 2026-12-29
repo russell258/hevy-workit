@@ -8,6 +8,7 @@ import type { Sessions } from "../auth/session.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, invites, pairs, users } from "../db/schema.ts";
 import { notify } from "../notify/notify.ts";
+import { friendsOf } from "./friends.ts";
 import type { Sharing } from "./metrics.ts";
 
 const INVITE_DAYS = 14;
@@ -20,11 +21,12 @@ export const newInviteToken = () => ({
 type InviteState = "open" | "own" | "accepted" | "taken" | "expired";
 
 function inviteState(
-  invite: { senderId: string; acceptedBy: string | null; acceptedAt: Date | null; expiresAt: Date },
+  invite: { senderId: string; forUserId: string | null; acceptedBy: string | null; acceptedAt: Date | null; expiresAt: Date },
   viewerId: string | null,
 ): InviteState {
   if (viewerId === invite.senderId) return "own";
   if (invite.acceptedAt) return viewerId && viewerId === invite.acceptedBy ? "accepted" : "taken";
+  if (invite.forUserId && viewerId !== invite.forUserId) return "taken";
   return invite.expiresAt.getTime() > Date.now() ? "open" : "expired";
 }
 
@@ -54,6 +56,7 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
     id: invites.id,
     challengeId: invites.challengeId,
     senderId: challenges.senderId,
+    forUserId: invites.forUserId,
     acceptedBy: invites.acceptedBy,
     acceptedAt: invites.acceptedAt,
     expiresAt: invites.expiresAt,
@@ -129,6 +132,30 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
     };
     return c.json({ error: errors[state as keyof typeof errors] }, 409);
   });
+
+  // Only for challenges sent straight to this person. A link can simply be ignored.
+  app.post("/api/invites/:token/decline", auth, async (c) => {
+    const me = c.var.user.id;
+    const declined = await db.transaction(async (tx) => {
+      const [invite] = await tx
+        .select(inviteFields)
+        .from(invites)
+        .innerJoin(challenges, eq(challenges.id, invites.challengeId))
+        .where(and(eq(invites.token, c.req.param("token")), eq(invites.forUserId, me)))
+        .for("update", { of: invites });
+      if (!invite || inviteState(invite, me) !== "open") return false;
+      // Ending the invite keeps it from being accepted later through the same link.
+      await tx.update(invites).set({ expiresAt: new Date() }).where(eq(invites.id, invite.id));
+      await tx.update(challenges).set({ status: "declined" }).where(eq(challenges.id, invite.challengeId));
+      await notify(tx, invite.challengeId, "declined");
+      return true;
+    });
+    if (!declined) return c.json({ error: "This challenge can't be declined any more" }, 409);
+    await enqueueDelivery(me);
+    return c.body(null, 204);
+  });
+
+  app.get("/api/friends", auth, async (c) => c.json({ friends: await friendsOf(db, c.var.user.id) }));
 
   app.get("/api/sharing", auth, async (c) => {
     const rows = await db

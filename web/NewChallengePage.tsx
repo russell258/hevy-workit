@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toKg, usesPounds } from "../src/challenges/format.ts";
-import { EXERCISE_TYPES, LIMITS, targetsProblem, type Exercise, type Metric } from "../src/challenges/metrics.ts";
+import { EXERCISE_TYPES, LIMITS, targetsProblem, type Exercise, type Friend, type Metric } from "../src/challenges/metrics.ts";
 import { api, type NewChallenge } from "./api.ts";
 import { ExercisePicker, describe } from "./ExercisePicker.tsx";
 import { navigate } from "./router.ts";
@@ -56,8 +56,15 @@ export function NewChallengePage({ units }: { units: string }) {
   const [dueInMinutes, setDueInMinutes] = useState(7 * 24 * 60);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [picking, setPicking] = useState(false);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [toUserId, setToUserId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Without the list a link still works.
+    api.friends().then(setFriends, () => {});
+  }, []);
 
   const add = (exercise: Exercise) =>
     setDrafts((all) => [...all, { exercise, values: { ...EMPTY, sets: usesKm(exercise) ? "1" : "3" } }]);
@@ -73,7 +80,7 @@ export function NewChallengePage({ units }: { units: string }) {
       if (!dueInMinutes) throw new Error("Choose how long your friend gets to finish");
       const exercises = drafts.map((d) => toTargets(d, units));
       setSaving(true);
-      await api.createChallenge({ title, message, dueInMinutes, exercises });
+      await api.createChallenge({ toUserId: toUserId || undefined, title, message, dueInMinutes, exercises });
       navigate("/");
     } catch (err) {
       setError((err as Error).message);
@@ -115,9 +122,19 @@ export function NewChallengePage({ units }: { units: string }) {
 
         <TimeLimit minutes={dueInMinutes} onChange={setDueInMinutes} />
 
+        {friends.length > 0 && (
+          <label>
+            Send to
+            <select value={toUserId} onChange={(e) => setToUserId(e.target.value)}>
+              <option value="">Someone new, with a link</option>
+              {friends.map((f) => <option key={f.id} value={f.id}>{f.username}</option>)}
+            </select>
+          </label>
+        )}
+
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
-          <button className="button primary" disabled={saving}>{saving ? "Saving…" : "Save challenge"}</button>
+          <button className="button primary" disabled={saving}>{saving ? "Saving…" : toUserId ? "Send challenge" : "Save challenge"}</button>
           <button type="button" className="button" onClick={() => navigate("/")}>Cancel</button>
         </div>
       </form>

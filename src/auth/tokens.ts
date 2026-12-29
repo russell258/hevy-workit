@@ -36,7 +36,7 @@ export function createTokenStore(db: Db, oauth: Pick<HevyOAuth, "refresh">, ciph
   return {
     async saveLogin(hevyUser: HevyUser, tokens: TokenSet): Promise<string> {
       return db.transaction(async (tx) => {
-        const profile = { username: hevyUser.username, isPro: hevyUser.isPro, units: hevyUser.weightUnit, deliveryError: null };
+        const profile = { username: hevyUser.username, isPro: hevyUser.isPro, units: hevyUser.weightUnit, deliveryError: null, disconnectedAt: null };
         const [user] = await tx
           .insert(users)
           .values({ hevyUserId: hevyUser.id, ...profile })

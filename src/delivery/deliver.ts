@@ -3,7 +3,7 @@ import { lostAccess, type TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, slotLoads, users } from "../db/schema.ts";
 import { notify, remindDueSoon } from "../notify/notify.ts";
-import { challengeRoutine, idleRoutine, writeSlot, type SlotHevy } from "./slot.ts";
+import { IDLE_NOTES, IDLE_TITLE, blankRoutine, challengeRoutine, idleRoutine, writeSlot, type SlotHevy } from "./slot.ts";
 
 export type DeliveryDeps = { db: Db; tokens: Pick<TokenStore, "getAccessToken">; hevy: SlotHevy };
 
@@ -60,13 +60,14 @@ async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise
       .from(slotLoads)
       .innerJoin(challenges, eq(challenges.id, slotLoads.challengeId))
       .where(currentLoad);
-    if (!load) return "done";
+    if (!load && !user.slotNeedsClearing) return "done";
     const token = await tokens.getAccessToken(userId);
     // If the user deleted the routine there is nothing to clear.
     if (user.slotRoutineId && (await hevy.routineExists(token, user.slotRoutineId))) {
-      await hevy.updateRoutine(token, user.slotRoutineId, idleRoutine(load.challenge));
+      await hevy.updateRoutine(token, user.slotRoutineId, load ? idleRoutine(load.challenge) : blankRoutine(IDLE_TITLE, IDLE_NOTES));
     }
     await db.update(slotLoads).set({ unloadedAt: new Date() }).where(currentLoad);
+    await db.update(users).set({ slotNeedsClearing: false }).where(eq(users.id, userId));
     return "done";
   }
 
@@ -83,6 +84,7 @@ async function step({ db, tokens, hevy }: DeliveryDeps, userId: string): Promise
     const loadedAt = new Date();
     await tx.update(slotLoads).set({ unloadedAt: loadedAt }).where(currentLoad);
     await tx.insert(slotLoads).values({ userId, challengeId: next.challenge.id, loadedAt });
+    await tx.update(users).set({ slotNeedsClearing: false }).where(eq(users.id, userId));
     const activated = await tx
       .update(challenges)
       .set({ status: "active", activatedAt, dueAt })
@@ -113,6 +115,7 @@ export async function sweep(db: Db): Promise<string[]> {
         isNull(users.deliveryError),
         sql`not exists (select 1 from challenges c where c.recipient_id = ${users.id} and c.status = 'active')`,
         sql`(exists (select 1 from challenges c where c.recipient_id = ${users.id} and c.status = 'queued')
+          or ${users.slotNeedsClearing}
           or exists (select 1 from slot_loads l where l.user_id = ${users.id} and l.unloaded_at is null))`,
       ),
     );

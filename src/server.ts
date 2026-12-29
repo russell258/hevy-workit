@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { dailyUpkeep } from "./account/upkeep.ts";
 import { createSessions } from "./auth/session.ts";
 import { createTokenStore } from "./auth/tokens.ts";
 import { createExerciseCatalog } from "./challenges/catalog.ts";
@@ -46,6 +47,8 @@ await queue.onSweep(async () => {
   await push();
   return behind;
 });
+
+await queue.onDaily(() => dailyUpkeep({ db, tokens, hevy, enqueueDelivery: queue.enqueueDelivery }));
 
 const app = createApp({
   pingDb: () => pool.query("select 1"),

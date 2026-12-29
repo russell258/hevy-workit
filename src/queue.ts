@@ -4,6 +4,7 @@ const WORKOUT_EVENTS = "workout-events";
 
 const DELIVERIES = "deliveries";
 const SWEEP = "sweep";
+const DAILY = "daily";
 
 type WorkoutJob = { eventId: string };
 type DeliveryJob = { userId: string };
@@ -17,6 +18,8 @@ export async function startQueue(connectionString: string) {
   await boss.createQueue(DELIVERIES, { name: DELIVERIES, ...retries, expireInSeconds: 120 });
   await boss.createQueue(SWEEP, { name: SWEEP, retryLimit: 0, expireInSeconds: 50 });
   await boss.schedule(SWEEP, "* * * * *");
+  await boss.createQueue(DAILY, { name: DAILY, retryLimit: 2, retryDelay: 600, expireInSeconds: 1800 });
+  await boss.schedule(DAILY, "0 3 * * *");
 
   const enqueueDelivery = (userId: string) => boss.send(DELIVERIES, { userId });
 
@@ -38,6 +41,9 @@ export async function startQueue(connectionString: string) {
       await boss.work(SWEEP, async () => {
         for (const userId of await findUsersToDeliver()) await enqueueDelivery(userId);
       });
+    },
+    async onDaily(handler: () => Promise<void>) {
+      await boss.work(DAILY, handler);
     },
     stop: () => boss.stop({ graceful: true, wait: true, timeout: 10_000 }),
   };

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { createAccountRoutes, type AccountDeps } from "./account/routes.ts";
 import { createAuthRoutes, type AuthDeps } from "./auth/routes.ts";
 import { ReconnectRequiredError } from "./auth/tokens.ts";
 import { createChallengeRoutes, type ChallengeDeps } from "./challenges/routes.ts";
@@ -13,6 +14,7 @@ export type AppDeps = AuthDeps &
   ChallengeDeps &
   DeliveryRouteDeps &
   NotifyDeps &
+  AccountDeps &
   WebhookDeps & { pingDb: () => Promise<unknown> };
 
 export function createApp({ pingDb, ...deps }: AppDeps) {
@@ -33,6 +35,7 @@ export function createApp({ pingDb, ...deps }: AppDeps) {
   app.route("/", createInviteRoutes(deps));
   app.route("/", createDeliveryRoutes(deps));
   app.route("/", createNotifyRoutes(deps));
+  app.route("/", createAccountRoutes(deps));
   app.route("/", createWebhookRoutes(deps));
 
   app.onError((err, c) => {

@@ -1,4 +1,4 @@
-import type { ChallengeResult, ChallengeSpec, Exercise, Sharing, Targets } from "../src/challenges/metrics.ts";
+import type { ChallengeResult, ChallengeSpec, Exercise, Friend, Sharing, Targets } from "../src/challenges/metrics.ts";
 
 export type Me = { id: string; username: string; isPro: boolean; units: string };
 
@@ -15,8 +15,9 @@ export type Challenge = {
 export type InviteLink = { token: string; expiresAt: string };
 type Progress = { dueAt: string | null; completedAt: string | null; result: ChallengeResult | null; place: number | null };
 export type ReceivedChallenge = Challenge & Progress & { sender: string };
-export type SentChallenge = Challenge & Progress & { needsSlot: boolean; recipient: string | null; invite: InviteLink | null };
-export type Challenges = { sent: SentChallenge[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | "full" | null };
+export type SentChallenge = Challenge & Progress & { needsSlot: boolean; recipient: string | null; invite: InviteLink | null; sentTo: string | null };
+export type ChallengeRequest = Challenge & { sender: string; token: string };
+export type Challenges = { sent: SentChallenge[]; requests: ChallengeRequest[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | "full" | null };
 export type Forecast = { forecast: "has_slot" | "room" | "full" };
 
 export type Invite =
@@ -32,6 +33,7 @@ export type Invite =
 export type SharingWith = { pairId: string; sender: string; sharing: Sharing };
 
 export type NewChallenge = {
+  toUserId?: string;
   title: string;
   message: string;
   dueInMinutes: number;
@@ -85,6 +87,9 @@ export const api = {
   pushKey: () => request<{ publicKey: string }>("/api/push/key"),
   subscribe: (subscription: PushSubscriptionJSON) => request<void>("/api/push/subscribe", subscription),
   unsubscribe: (endpoint: string) => request<void>("/api/push/unsubscribe", { endpoint }),
+  declineInvite: (token: string) => request<void>(`/api/invites/${encodeURIComponent(token)}/decline`, {}),
+  friends: () => request<{ friends: Friend[] }>("/api/friends").then((r) => r.friends),
+  deleteAccount: () => request<{ routineEmptied: boolean }>("/api/account/delete", {}),
   forecast: () => request<Forecast>("/api/delivery"),
   retryDelivery: () => request<void>("/api/delivery/retry", {}),
   decline: (challengeId: string) => request<void>(`/api/challenges/${challengeId}/decline`, {}),

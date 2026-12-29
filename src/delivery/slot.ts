@@ -8,6 +8,8 @@ import { HevyApiError, type HevyClient, type HevyRoutineInput } from "../hevy/cl
 export const FOLDER_TITLE = "🎯 Challenges";
 export const FREE_ROUTINE_LIMIT = 4;
 const REST_SECONDS = 90;
+export const IDLE_TITLE = "🎯 No active challenge";
+export const IDLE_NOTES = "Your next challenge will appear here.";
 
 export type SlotHevy = Pick<
   HevyClient,
@@ -55,13 +57,32 @@ export function challengeRoutine(
   );
 }
 
+const ANY_BUILT_IN_EXERCISE = "D04AC939"; // Squat (Barbell)
+
+/** For when nothing of the old challenge may stay behind. */
+export const blankRoutine = (title: string, notes: string): HevyRoutineInput => ({
+  title,
+  notes,
+  exercises: [
+    {
+      exercise_template_id: ANY_BUILT_IN_EXERCISE,
+      superset_id: null,
+      rest_seconds: REST_SECONDS,
+      notes: null,
+      sets: [
+        { type: "normal", weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, custom_metric: null },
+      ],
+    },
+  ],
+});
+
 /** Hevy rejects a routine without exercises, so an idle slot keeps the last ones under a title that says so. */
 export const idleRoutine = (challenge: Loadable & { status: string }): HevyRoutineInput =>
   toRoutine(
     challenge.status === "completed" || challenge.status === "partial"
       ? `✅ Done · ${challenge.title}`
-      : "🎯 No active challenge",
-    "Your next challenge will appear here.",
+      : IDLE_TITLE,
+    IDLE_NOTES,
     challenge.spec,
   );
 

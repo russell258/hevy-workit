@@ -11,18 +11,22 @@ import { SharingSettings } from "./SharingSettings.tsx";
 const RELOAD_MS = 2000;
 const localDue = (dueAt: string) => formatDue(new Date(dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+const expired = (c: SentChallenge) => c.invite !== null && Date.parse(c.invite.expiresAt) <= Date.now();
 const hits = (c: SentChallenge) => c.result?.exercises.filter((r) => r.outcome === "hit").length ?? 0;
 
 function sentStatus(c: SentChallenge): string {
-  const who = c.recipient ?? "your friend";
+  const who = c.recipient ?? c.sentTo ?? "your friend";
   switch (c.status) {
-    case "pending": return "Not accepted yet";
+    case "pending":
+      if (!c.sentTo) return "Not accepted yet";
+      return expired(c) ? `${c.sentTo} didn't answer` : `Sent to ${c.sentTo}`;
     case "queued":
       if (c.needsSlot) return `${who} needs a free routine`;
       return c.place && c.place > 1 ? `#${c.place} in ${who}'s queue` : `Accepted by ${who}`;
     case "active": return `${who} is on it`;
     case "declined": return `Declined by ${who}`;
     case "missed": return `Missed by ${who}`;
+    case "cancelled": return "Your friend deleted their account";
     case "hidden": return `${who} stopped sharing`;
     case "partial": return `${who} hit ${hits(c)} of ${c.spec.exercises.length}`;
     default: return `${who} hit every target`;
@@ -67,7 +71,24 @@ export function Home({ units }: { units: string }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!challenges && !error && <p className="muted">Loading…</p>}
-      {challenges && challenges.sent.length + challenges.received.length > 0 && <PushSetup prompt />}
+      {challenges && challenges.sent.length + challenges.received.length + challenges.requests.length > 0 && <PushSetup prompt />}
+      {challenges && challenges.requests.length > 0 && (
+        <section aria-labelledby="requests">
+          <h2 id="requests">Waiting for your answer</h2>
+          <ul className="stack">
+            {challenges.requests.map((c) => (
+              <li key={c.id} className="card unread">
+                <div className="heading"><h3>{c.title}</h3><span className="tag">From {c.sender}</span></div>
+                <ChallengeDetails challenge={c} units={units} />
+                <div className="actions">
+                  <button className="button primary" onClick={() => navigate(`/i/${c.token}`)}>Accept…</button>
+                  <button className="link" onClick={() => api.declineInvite(c.token).then(load, (err: Error) => setError(err.message))}>Decline</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {challenges && challenges.received.length > 0 && (
         <section aria-labelledby="received">
           <h2 id="received">For you</h2>
@@ -92,7 +113,7 @@ export function Home({ units }: { units: string }) {
                 <ChallengeDetails challenge={c} units={units} />
                 {c.dueAt && c.status === "active" && <p className="small">Due {localDue(c.dueAt)}</p>}
                 {c.completedAt && <p className="small">Finished {localDue(c.completedAt)}</p>}
-                {c.status === "pending" && <SendButton challenge={c} />}
+                {c.status === "pending" && !c.sentTo && <SendButton challenge={c} />}
               </li>
             ))}
           </ul>

@@ -64,6 +64,20 @@
       "when": 1798542948863,
       "tag": "0008_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798543639413,
+      "tag": "0009_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798543639958,
+      "tag": "0010_drop_profile_pic",
+      "breakpoints": true
     }
   ]
 }

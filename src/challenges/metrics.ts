@@ -24,6 +24,8 @@ export type ChallengeExercise = Targets & { templateId: string; title: string; t
 
 export type Sharing = "none" | "summary" | "detailed";
 
+export type Friend = { id: string; username: string };
+
 export type ChallengeSpec = { exercises: ChallengeExercise[] };
 
 export type Outcome = "hit" | "partly" | "missed";

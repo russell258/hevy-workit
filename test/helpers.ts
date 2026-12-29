@@ -10,9 +10,15 @@ import * as schema from "../src/db/schema.ts";
 import { createHevyClient } from "../src/hevy/client.ts";
 import { createHevyOAuth } from "../src/hevy/oauth.ts";
 
+// Migrating is slow, so each test file does it once and every test starts from a copy.
+const migrated = (async () => {
+  const pg = new PGlite();
+  await migrate(drizzle(pg), { migrationsFolder: "drizzle" });
+  return pg.dumpDataDir("none");
+})();
+
 export async function setup() {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const db = drizzle(new PGlite({ loadDataDir: await migrated }), { schema });
 
   const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam",
     routines: new Map<string, any>(),

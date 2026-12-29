@@ -8,12 +8,15 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   hevyUserId: text("hevy_user_id").notNull().unique(),
   username: text("username").notNull(),
-  profilePic: text("profile_pic"),
   isPro: boolean("is_pro").notNull().default(false),
   units: text("units").notNull().default("kg"),
   slotRoutineId: text("slot_routine_id"),
   slotFolderId: text("slot_folder_id"),
   timeZone: text("time_zone"),
+  /** The slot still shows a challenge that no longer exists, because its sender deleted their account. */
+  slotNeedsClearing: boolean("slot_needs_clearing").notNull().default(false),
+  /** Since when Hevy has refused us, usually because the user disconnected the app there. */
+  disconnectedAt: timestamptz("disconnected_at"),
   /** Why the last delivery to this user's Hevy account failed, or null when it worked. */
   deliveryError: text("delivery_error").$type<"reconnect" | "hevy" | "full">(),
   createdAt: timestamptz("created_at").notNull().defaultNow(),
@@ -118,6 +121,8 @@ export const invites = pgTable("invites", {
     .references(() => challenges.id, { onDelete: "cascade" }),
   token: text("token").notNull().unique(),
   expiresAt: timestamptz("expires_at").notNull(),
+  /** Set when the challenge was sent straight to someone. Nobody else can accept it. */
+  forUserId: uuid("for_user_id").references(() => users.id, { onDelete: "set null" }),
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
   acceptedAt: timestamptz("accepted_at"),
 });
