@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Cipher } from "../crypto.ts";
 import type { Db } from "../db/client.ts";
 import { oauthTokens, users } from "../db/schema.ts";
-import type { HevyUser } from "../hevy/client.ts";
+import { HevyApiError, type HevyUser } from "../hevy/client.ts";
 import { HevyOAuthError, type HevyOAuth, type TokenSet } from "../hevy/oauth.ts";
 
 const REFRESH_MARGIN_MS = 2 * 60 * 1000;
@@ -13,6 +13,10 @@ export class ReconnectRequiredError extends Error {
     super("Hevy connection expired; the user must reconnect");
   }
 }
+
+/** Retrying won't help: the user has to connect Hevy again. */
+export const lostAccess = (err: unknown) =>
+  err instanceof ReconnectRequiredError || (err instanceof HevyApiError && (err.status === 401 || err.status === 403));
 
 export type TokenStore = ReturnType<typeof createTokenStore>;
 
@@ -32,7 +36,7 @@ export function createTokenStore(db: Db, oauth: Pick<HevyOAuth, "refresh">, ciph
   return {
     async saveLogin(hevyUser: HevyUser, tokens: TokenSet): Promise<string> {
       return db.transaction(async (tx) => {
-        const profile = { username: hevyUser.username, isPro: hevyUser.isPro, units: hevyUser.weightUnit };
+        const profile = { username: hevyUser.username, isPro: hevyUser.isPro, units: hevyUser.weightUnit, deliveryError: null };
         const [user] = await tx
           .insert(users)
           .values({ hevyUserId: hevyUser.id, ...profile })

@@ -97,3 +97,8 @@ label > input:not([type="radio"]), label > textarea { display: block; margin-top
 @media (max-width: 40rem) {
   .picker { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
 }
+
+.where { padding: 0.625rem 0.75rem; border-radius: 6px; background: var(--bg); }
+.ended { color: var(--muted); }
+.card .actions { align-items: center; }
+.card .actions .link { margin-top: 0; }

@@ -14,7 +14,28 @@ export async function setup() {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: "drizzle" });
 
-  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam" };
+  const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam",
+    routines: new Map<string, any>(),
+    folders: [] as { id: number; title: string }[],
+    routineStatus: 200,
+    routineLimit: 4,
+  };
+  const routinesApi = (path: string, method: string, body: any): Response => {
+    if (hevyState.routineStatus !== 200) return Response.json({ error: "down" }, { status: hevyState.routineStatus });
+    const id = path.split("/")[1];
+    if (method === "POST") {
+      if (hevyState.routines.size >= hevyState.routineLimit) {
+        return Response.json({ error: "routine-limit-exceeded" }, { status: 403 });
+      }
+      const created = `routine-${hevyState.routines.size + 1}`;
+      hevyState.routines.set(created, body.routine);
+      return Response.json({ routine: { id: created } }, { status: 201 });
+    }
+    if (!id) return Response.json({ page: 1, page_count: 1, routines: [...hevyState.routines.values()] });
+    if (!hevyState.routines.has(id)) return new Response(null, { status: 404 });
+    if (method === "PUT") hevyState.routines.set(id, body.routine);
+    return Response.json({ routine: { id } });
+  };
   const fakeFetch = (async (url: string, init: RequestInit) => {
     if (url === "https://hevy.com/api/token") {
       hevyState.tokenRequests.push(Object.fromEntries(init.body as URLSearchParams));
@@ -42,6 +63,16 @@ export async function setup() {
       ];
       return Response.json({ page, page_count: 2, exercise_templates: pages[page - 1] });
     }
+    const path = new URL(url).pathname.replace("/v1/", "");
+    const method = init.method ?? "GET";
+    const body = init.body ? JSON.parse(init.body as string) : null;
+    if (/^routines(\/|$)/.test(path)) return routinesApi(path, method, body);
+    if (path === "routine_folders") {
+      if (method === "GET") return Response.json({ page: 1, page_count: 1, routine_folders: hevyState.folders });
+      const folder = { id: hevyState.folders.length + 1, title: body.routine_folder.title };
+      hevyState.folders.push(folder);
+      return Response.json({ routine_folder: folder }, { status: 201 });
+    }
     throw new Error(`Unexpected request: ${url}`);
   }) as typeof fetch;
 
@@ -53,6 +84,7 @@ export async function setup() {
   const tokens = createTokenStore(db, oauth, cipher);
   const hevy = createHevyClient(fakeFetch);
   const enqueued: string[] = [];
+  const deliveries: string[] = [];
   const app = createApp({
     pingDb: async () => {},
     db,
@@ -61,8 +93,9 @@ export async function setup() {
     tokens,
     sessions: createSessions("x".repeat(32), false),
     catalog: createExerciseCatalog(hevy),
+    enqueueDelivery: async (id) => deliveries.push(id),
     webhookSecret: "shh",
     enqueueWorkoutEvent: async (id) => enqueued.push(id),
   });
-  return { app, db, hevy, enqueued, tokens, cipher, hevyState };
+  return { app, db, hevy, enqueued, deliveries, tokens, cipher, hevyState };
 }

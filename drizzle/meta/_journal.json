@@ -36,6 +36,13 @@
       "when": 1798487358235,
       "tag": "0004_drop_due_in_days",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798488226793,
+      "tag": "0005_delivery",
+      "breakpoints": true
     }
   ]
 }

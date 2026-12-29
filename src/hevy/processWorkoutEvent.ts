@@ -1,17 +1,14 @@
 import { eq } from "drizzle-orm";
-import { ReconnectRequiredError, type TokenStore } from "../auth/tokens.ts";
+import { lostAccess, type TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
 import { webhookEvents } from "../db/schema.ts";
-import { HevyApiError, type HevyClient } from "./client.ts";
+import type { HevyClient } from "./client.ts";
 
 export type WorkoutEventDeps = {
   db: Db;
   tokens: Pick<TokenStore, "getAccessToken">;
   hevy: Pick<HevyClient, "getWorkout">;
 };
-
-const lostAccess = (err: unknown) =>
-  err instanceof ReconnectRequiredError || (err instanceof HevyApiError && (err.status === 401 || err.status === 403));
 
 export async function processWorkoutEvent({ db, tokens, hevy }: WorkoutEventDeps, eventId: string): Promise<void> {
   const byId = eq(webhookEvents.id, eventId);

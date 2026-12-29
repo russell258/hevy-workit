@@ -26,6 +26,21 @@ export function formatTimeLimit(minutes: number): string {
   return [d && `${d} ${d === 1 ? "day" : "days"}`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
 }
 
+/** e.g. "Sun 28 Dec 15:30". Without a known time zone it says UTC. */
+export function formatDue(due: Date, timeZone: string | null): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: timeZone ?? "UTC",
+  }).formatToParts(due);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  const text = `${part("weekday")} ${part("day")} ${part("month")} ${part("hour")}:${part("minute")}`;
+  return timeZone ? text : `${text} UTC`;
+}
+
 const formatDistance = (meters: number) => (meters >= 1000 ? `${trim(meters / 1000, 2)} km` : `${trim(meters, 0)} m`);
 
 export function formatTargets(exercise: ChallengeExercise, units: string): string {

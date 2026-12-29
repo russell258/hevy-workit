@@ -27,10 +27,25 @@ function inviteState(
   return invite.expiresAt.getTime() > Date.now() ? "open" : "expired";
 }
 
-const acceptSchema = z.object({ sharing: z.enum(["summary", "detailed"]) });
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const acceptSchema = z.object({
+  sharing: z.enum(["summary", "detailed"]),
+  keepSlots: z.boolean().default(false),
+  timeZone: z.string().max(64).refine(isTimeZone).optional(),
+});
 const sharingSchema = z.object({ sharing: z.enum(["none", "summary", "detailed"]) });
 
-export function createInviteRoutes({ db, sessions }: { db: Db; sessions: Sessions }) {
+type InviteDeps = { db: Db; sessions: Sessions; enqueueDelivery: (userId: string) => Promise<unknown> };
+
+export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps) {
   const app = new Hono();
   const auth = requireUser(db, sessions);
   const limit = bodyLimit({ maxSize: 1024 });
@@ -94,12 +109,20 @@ export function createInviteRoutes({ db, sessions }: { db: Db; sessions: Session
       await tx.update(invites).set({ acceptedBy: me, acceptedAt: new Date() }).where(eq(invites.id, invite.id));
       await tx
         .update(challenges)
-        .set({ pairId: pair!.id, status: "queued" })
+        .set({ pairId: pair!.id, recipientId: me, status: "queued" })
         .where(eq(challenges.id, invite.challengeId));
+      const { keepSlots, timeZone } = parsed.data;
+      await tx
+        .update(users)
+        .set({ deliveryMode: keepSlots ? "no_slot" : "auto", ...(timeZone && { timeZone }) })
+        .where(eq(users.id, me));
       return "accepted" as const;
     });
 
-    if (state === "accepted") return c.json({ state });
+    if (state === "accepted") {
+      await enqueueDelivery(me);
+      return c.json({ state });
+    }
     if (state === null) return c.json({ error: "This invite link doesn't work" }, 404);
     const errors = {
       own: "You can't accept your own challenge",

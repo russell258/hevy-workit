@@ -13,8 +13,11 @@ export type Challenge = {
 };
 
 export type InviteLink = { token: string; expiresAt: string };
-export type SentChallenge = Challenge & { recipient: string | null; invite: InviteLink | null };
-export type Challenges = { sent: SentChallenge[]; received: (Challenge & { sender: string })[] };
+type Progress = { deliveryPath: "slot" | "no_slot" | null; dueAt: string | null; place: number | null };
+export type ReceivedChallenge = Challenge & Progress & { sender: string };
+export type SentChallenge = Challenge & Omit<Progress, "deliveryPath"> & { recipient: string | null; invite: InviteLink | null };
+export type Challenges = { sent: SentChallenge[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | null };
+export type Forecast = { forecast: "has_slot" | "room" | "full"; keepSlots: boolean };
 
 export type Invite =
   | { state: "taken" }
@@ -70,8 +73,15 @@ export const api = {
   createChallenge: (challenge: NewChallenge) => request<Challenge>("/api/challenges", challenge),
   renewInvite: (challengeId: string) => request<InviteLink>(`/api/challenges/${challengeId}/invite`, {}),
   invite: (token: string) => request<Invite>(`/api/invites/${encodeURIComponent(token)}`),
-  acceptInvite: (token: string, sharing: Sharing) =>
-    request<void>(`/api/invites/${encodeURIComponent(token)}/accept`, { sharing }),
+  acceptInvite: (token: string, choice: { sharing: Sharing; keepSlots: boolean }) =>
+    request<void>(`/api/invites/${encodeURIComponent(token)}/accept`, {
+      ...choice,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  forecast: () => request<Forecast>("/api/delivery"),
+  retryDelivery: () => request<void>("/api/delivery/retry", {}),
+  decline: (challengeId: string) => request<void>(`/api/challenges/${challengeId}/decline`, {}),
+  doNext: (challengeId: string) => request<void>(`/api/challenges/${challengeId}/next`, {}),
   sharing: () => request<{ sharing: SharingWith[] }>("/api/sharing").then((r) => r.sharing),
   setSharing: (pairId: string, sharing: Sharing) => request<void>(`/api/sharing/${pairId}`, { sharing }),
 };

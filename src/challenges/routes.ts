@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import type { TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, invites, pairs, users } from "../db/schema.ts";
 import { newInviteToken } from "./invites.ts";
+import { queueOrder } from "../delivery/deliver.ts";
 import type { ExerciseCatalog } from "./catalog.ts";
 import { LIMITS, targetsProblem, type ChallengeExercise } from "./metrics.ts";
 
@@ -61,28 +62,56 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog }: Challen
 
   app.get("/api/challenges", auth, async (c) => {
     const me = c.var.user.id;
-    const [sent, received] = await Promise.all([
+    // Place in the recipient's whole queue, counting the active challenge as #1.
+    // The outer column is spelled out because Drizzle drops the table name in select fields.
+    const waiting = db
+      .select({
+        id: challenges.id,
+        place: sql<number>`(row_number() over (partition by ${challenges.recipientId} order by ${sql.join(queueOrder, sql`, `)})
+          + (select count(*) from challenges a where a.recipient_id = "challenges"."recipient_id" and a.status = 'active'))::int`.as("place"),
+      })
+      .from(challenges)
+      .where(eq(challenges.status, "queued"))
+      .as("waiting");
+    const progress = {
+      deliveryPath: challenges.deliveryPath,
+      dueAt: challenges.dueAt,
+      place: waiting.place,
+    };
+    const [sentRows, received, [account]] = await Promise.all([
       db
         .select({
           ...summary,
+          ...progress,
           recipient: users.username,
+          sharing: pairs.sharingEnabled,
           invite: { token: invites.token, expiresAt: invites.expiresAt },
         })
         .from(challenges)
         .leftJoin(invites, eq(invites.challengeId, challenges.id))
         .leftJoin(pairs, eq(pairs.id, challenges.pairId))
         .leftJoin(users, eq(users.id, pairs.recipientId))
+        .leftJoin(waiting, eq(waiting.id, challenges.id))
         .where(eq(challenges.senderId, me))
         .orderBy(desc(challenges.createdAt)),
       db
-        .select({ ...summary, sender: users.username })
+        .select({ ...summary, ...progress, sender: users.username })
         .from(challenges)
-        .innerJoin(pairs, eq(pairs.id, challenges.pairId))
-        .innerJoin(users, eq(users.id, pairs.senderId))
-        .where(eq(pairs.recipientId, me))
-        .orderBy(desc(challenges.createdAt)),
+        .innerJoin(users, eq(users.id, challenges.senderId))
+        .leftJoin(waiting, eq(waiting.id, challenges.id))
+        .where(eq(challenges.recipientId, me))
+        .orderBy(
+          sql`case ${challenges.status} when 'active' then 0 when 'queued' then 1 else 2 end`,
+          sql`${waiting.place} nulls last`,
+          desc(challenges.createdAt),
+        ),
+      db.select({ deliveryError: users.deliveryError }).from(users).where(eq(users.id, me)),
     ]);
-    return c.json({ sent, received });
+    // After "stop sharing" the sender learns nothing more about how it's going.
+    const sent = sentRows.map(({ sharing, deliveryPath: _, ...row }) =>
+      sharing === false ? { ...row, status: "hidden", dueAt: null, place: null } : row,
+    );
+    return c.json({ sent, received, deliveryError: account!.deliveryError });
   });
 
   app.post("/api/challenges/:id{[0-9a-f-]{36}}/invite", auth, async (c) => {

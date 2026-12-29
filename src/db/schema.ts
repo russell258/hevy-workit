@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { ChallengeSpec } from "../challenges/metrics.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -17,6 +18,9 @@ export const users = pgTable("users", {
   deliveryMode: deliveryMode("delivery_mode").notNull().default("auto"),
   slotRoutineId: text("slot_routine_id"),
   slotFolderId: text("slot_folder_id"),
+  timeZone: text("time_zone"),
+  /** Why the last delivery to this user's Hevy account failed, or null when it worked. */
+  deliveryError: text("delivery_error").$type<"reconnect" | "hevy">(),
   createdAt: timestamptz("created_at").notNull().defaultNow(),
 });
 
@@ -79,6 +83,8 @@ export const pairs = pgTable(
   (t) => [unique().on(t.senderId, t.recipientId), index().on(t.recipientId)],
 );
 
+export const deliveryPath = pgEnum("delivery_path", ["slot", "no_slot"]);
+
 export const challenges = pgTable(
   "challenges",
   {
@@ -92,9 +98,20 @@ export const challenges = pgTable(
     spec: jsonb("spec").$type<ChallengeSpec>().notNull(),
     dueInMinutes: integer("due_in_minutes").notNull(),
     status: challengeStatus("status").notNull().default("pending"),
+    recipientId: uuid("recipient_id").references(() => users.id, { onDelete: "set null" }),
+    /** Only set when the recipient reorders the queue; lower goes first. */
+    queuePosition: integer("queue_position"),
+    deliveryPath: deliveryPath("delivery_path"),
+    activatedAt: timestamptz("activated_at"),
+    dueAt: timestamptz("due_at"),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
-  (t) => [index().on(t.senderId), index().on(t.pairId)],
+  (t) => [
+    index().on(t.senderId),
+    index().on(t.pairId),
+    index().on(t.recipientId),
+    uniqueIndex("challenges_one_active_per_recipient").on(t.recipientId).where(sql`${t.status} = 'active'`),
+  ],
 );
 
 /** One link per challenge. The first person to accept it takes the challenge. */
@@ -109,3 +126,20 @@ export const invites = pgTable("invites", {
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
   acceptedAt: timestamptz("accepted_at"),
 });
+
+/** What was in a user's challenge routine, and when. unloadedAt is null for its current contents. */
+export const slotLoads = pgTable(
+  "slot_loads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    loadedAt: timestamptz("loaded_at").notNull(),
+    unloadedAt: timestamptz("unloaded_at"),
+  },
+  (t) => [index().on(t.userId)],
+);

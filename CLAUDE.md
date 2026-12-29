@@ -17,7 +17,7 @@ A **sender** builds a workout challenge (Hevy built-in exercises + targets + due
 - `POST /v1/workouts` only saves an already-finished workout. We don't use it.
 
 ## How a challenge reaches the recipient: two paths (chosen automatically)
-At accept time and before each delivery, check the recipient's routine count and Pro status (`GET /v1/routines`, `GET /v1/user/info`).
+The accept screen shows a forecast from the routine count and Pro status (`GET /v1/routines`, `GET /v1/user/info`). At delivery, Hevy's own 403 decides.
 
 ### Path A: Challenge slot (default when possible)
 - Use when the recipient is **Pro**, or on free with **fewer than 4 routines**, or already has a slot.
@@ -41,7 +41,7 @@ At accept time and before each delivery, check the recipient's routine count and
 - At accept time, show which path will be used and why. Free users can choose "Keep all my routine slots" to use Path C.
 
 ## Queue: one challenge at a time per recipient
-- Each recipient has **one active challenge**. Later ones wait in a queue, ordered by due date, then by created time. The recipient can reorder or decline.
+- Each recipient has **one active challenge**. Later ones wait in a queue, ordered by shortest time limit (a waiting challenge has no due date yet), then by created time. The recipient can move one to the front ("Do this next") or decline.
 - When the active one completes, expires or is declined, the next one is loaded automatically (Path A: `PUT` into the slot; Path C: create its pinned notes) and both people are notified.
 - A challenge's due-date clock runs from when it **becomes active**, not when it was sent. Show the sender the queue position.
 
@@ -111,11 +111,11 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - Publish `/privacy`. No Hevy logo; don't suggest Hevy endorses the app.
 
 ## Data model (first pass)
-- `users` (id, hevy_user_id unique, username, profile_pic, is_pro, units, email?, email_verified_at?, delivery_mode: auto|slot|no_slot, slot_routine_id?, slot_folder_id?, created_at)
+- `users` (id, hevy_user_id unique, username, profile_pic, is_pro, units, email?, email_verified_at?, delivery_mode: auto|slot|no_slot, slot_routine_id?, slot_folder_id?, time_zone?, delivery_error?: hevy|reconnect, created_at)
 - `oauth_tokens` (user_id PK, access_token_enc, refresh_token_enc, expires_at, scopes, updated_at). Encrypted with `ENCRYPTION_KEY`.
 - `pairs` (id, sender_id, recipient_id, share_level: summary|detailed, sharing_enabled, consented_at, created_at)
 - `invites` (id, challenge_id unique, token unique, expires_at, accepted_by?, accepted_at?)
-- `challenges` (id, sender_id, pair_id (set on accept), title, message, spec jsonb, due_in_minutes (up to 30 days 23 h 59 min), due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
+- `challenges` (id, sender_id, pair_id and recipient_id (set on accept; at most one active per recipient), title, message, spec jsonb, due_in_minutes (up to 30 days 23 h 59 min), due_at?, status: pending|queued|active|completed|partial|missed|declined|cancelled, queue_position, delivery_path: slot|no_slot, activated_at, started_at?, completed_workout_id, completed_at, result jsonb)
 - `slot_loads` (id, user_id, challenge_id, loaded_at, unloaded_at)
 - `pinned_notes_created` (id, user_id, challenge_id, hevy_note_id, exercise_template_id, deleted_at)
 - `webhook_events` (workout_id + user_id unique, received_at, processed_at, error)

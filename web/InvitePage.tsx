@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { api, type Invite, type Me } from "./api.ts";
+import { api, type Forecast, type Invite, type Me } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
 import { navigate } from "./router.ts";
 
 export function InvitePage({ token, me }: { token: string; me: Me | null }) {
   const [invite, setInvite] = useState<Invite>();
   const [detailed, setDetailed] = useState(false);
+  const [forecast, setForecast] = useState<Forecast["forecast"]>();
+  const [keepSlots, setKeepSlots] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -14,11 +16,21 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
     api.invite(token).then(setInvite, (err: Error) => setError(err.message));
   }, [token, me]);
 
+  const canAccept = invite?.state === "open" && me !== null;
+  useEffect(() => {
+    if (!canAccept) return;
+    // Only a preview: if it fails, accepting still works and the app decides later.
+    api.forecast().then((f) => {
+      setForecast(f.forecast);
+      setKeepSlots(f.keepSlots);
+    }, () => {});
+  }, [canAccept]);
+
   async function accept() {
     setSaving(true);
     setError("");
     try {
-      await api.acceptInvite(token, detailed ? "detailed" : "summary");
+      await api.acceptInvite(token, { sharing: detailed ? "detailed" : "summary", keepSlots });
       navigate("/");
     } catch (err) {
       setError((err as Error).message);
@@ -71,6 +83,26 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
             <span>Also share my actual sets and weights</span>
           </label>
           <p className="muted small">This covers challenges from {sender} only, not your other workouts. You can change it or stop sharing on your home page.</p>
+          {forecast && (
+            <>
+              <h2>Where you'll find it</h2>
+              <p>
+                {keepSlots
+                  ? "The targets stay in this app. In Hevy, start an empty workout and add the exercises yourself."
+                  : forecast === "has_slot"
+                    ? "In Hevy, in your 🎯 Challenges routine. We reuse the same one every time."
+                    : forecast === "room"
+                      ? "In Hevy, as one new routine in a 🎯 Challenges folder. We reuse that routine for every challenge and never touch your own."
+                      : "Your 4 free Hevy routines are used up, so the targets stay in this app. In Hevy, start an empty workout and add the exercises yourself."}
+              </p>
+              {!me!.isPro && forecast !== "full" && (
+                <label className="check">
+                  <input type="checkbox" checked={keepSlots} onChange={(e) => setKeepSlots(e.target.checked)} />
+                  <span>Don't use one of my Hevy routines</span>
+                </label>
+              )}
+            </>
+          )}
           {alert}
           <div className="actions">
             <button className="button primary" disabled={saving} onClick={accept}>{saving ? "Accepting…" : "Accept and share this"}</button>

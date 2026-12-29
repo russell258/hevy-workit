@@ -8,6 +8,7 @@ import { requireEnv } from "./config.ts";
 import { createTokenCipher } from "./crypto.ts";
 import { createDb } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
+import { deliverNext, sweep } from "./delivery/deliver.ts";
 import { createHevyClient } from "./hevy/client.ts";
 import { createHevyOAuth } from "./hevy/oauth.ts";
 import { processWorkoutEvent } from "./hevy/processWorkoutEvent.ts";
@@ -29,6 +30,8 @@ const sessions = createSessions(requireEnv("SESSION_SECRET"), requireEnv("APP_BA
 await runMigrations(db);
 const queue = await startQueue(databaseUrl);
 await queue.onWorkoutEvent((eventId) => processWorkoutEvent({ db, tokens, hevy }, eventId));
+await queue.onDelivery((userId) => deliverNext({ db, tokens, hevy }, userId));
+await queue.onSweep(() => sweep(db));
 
 const app = createApp({
   pingDb: () => pool.query("select 1"),
@@ -39,6 +42,7 @@ const app = createApp({
   sessions,
   catalog: createExerciseCatalog(hevy),
   webhookSecret: clientSecret,
+  enqueueDelivery: queue.enqueueDelivery,
   enqueueWorkoutEvent: queue.enqueueWorkoutEvent,
 });
 

@@ -1,17 +1,57 @@
-import { useEffect, useState } from "react";
-import { api, type Challenges } from "./api.ts";
+import { useCallback, useEffect, useState } from "react";
+import { formatDue } from "../src/challenges/format.ts";
+import { api, type Challenges, type SentChallenge } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
+import { ReceivedCard, isLoading } from "./ReceivedCard.tsx";
 import { navigate } from "./router.ts";
 import { SendButton } from "./SendButton.tsx";
 import { SharingSettings } from "./SharingSettings.tsx";
+
+const RELOAD_MS = 2000;
+const localDue = (dueAt: string) => formatDue(new Date(dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+function sentStatus(c: SentChallenge): string {
+  const who = c.recipient ?? "your friend";
+  switch (c.status) {
+    case "pending": return "Not accepted yet";
+    case "queued": return c.place && c.place > 1 ? `#${c.place} in ${who}'s queue` : `Accepted by ${who}`;
+    case "active": return `${who} is on it`;
+    case "declined": return `Declined by ${who}`;
+    case "missed": return `Missed by ${who}`;
+    case "hidden": return `${who} stopped sharing`;
+    default: return `Finished by ${who}`;
+  }
+}
 
 export function Home({ units }: { units: string }) {
   const [challenges, setChallenges] = useState<Challenges>();
   const [error, setError] = useState("");
 
+  const load = useCallback(
+    () =>
+      api.challenges().then(
+        (loaded) => {
+          setChallenges(loaded);
+          setError("");
+        },
+        (err: Error) => setError(err.message),
+      ),
+    [],
+  );
+
   useEffect(() => {
-    api.challenges().then(setChallenges, (err: Error) => setError(err.message));
-  }, []);
+    load();
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  const waitingForHevy = !challenges?.deliveryError && challenges?.received.some(isLoading);
+  useEffect(() => {
+    if (!waitingForHevy) return;
+    const timer = setInterval(load, RELOAD_MS);
+    return () => clearInterval(timer);
+  }, [waitingForHevy, load]);
 
   return (
     <main className="page">
@@ -26,10 +66,7 @@ export function Home({ units }: { units: string }) {
           <h2 id="received">For you</h2>
           <ul className="stack">
             {challenges.received.map((c) => (
-              <li key={c.id} className="card">
-                <div className="heading"><h3>{c.title}</h3><span className="tag">From {c.sender}</span></div>
-                <ChallengeDetails challenge={c} units={units} />
-              </li>
+              <ReceivedCard key={c.id} challenge={c} units={units} deliveryError={challenges.deliveryError} onChange={load} />
             ))}
           </ul>
         </section>
@@ -43,9 +80,10 @@ export function Home({ units }: { units: string }) {
               <li key={c.id} className="card">
                 <div className="heading">
                   <h3>{c.title}</h3>
-                  <span className="tag">{c.recipient ? `Accepted by ${c.recipient}` : "Not accepted yet"}</span>
+                  <span className="tag">{sentStatus(c)}</span>
                 </div>
                 <ChallengeDetails challenge={c} units={units} />
+                {c.dueAt && c.status === "active" && <p className="small">Due {localDue(c.dueAt)}</p>}
                 {c.status === "pending" && <SendButton challenge={c} />}
               </li>
             ))}
