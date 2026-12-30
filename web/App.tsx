@@ -50,7 +50,7 @@ export function App() {
   }
   if (me === undefined) return <main className="page"><p className="muted">Loading…</p></main>;
   const inviteToken = path.match(/^\/i\/([\w-]+)$/)?.[1];
-  if (me === null) return inviteToken ? <InvitePage token={inviteToken} me={null} /> : <Welcome />;
+  if (me === null) return inviteToken ? <InvitePage token={inviteToken} me={null} onLogOut={logOut} /> : <Welcome />;
 
   return (
     <>
@@ -64,7 +64,7 @@ export function App() {
         </nav>
       </header>
       {inviteToken ? (
-        <InvitePage token={inviteToken} me={me} />
+        <InvitePage token={inviteToken} me={me} onLogOut={logOut} />
       ) : path === "/account" ? (
         <AccountPage username={me.username} onLogOut={logOut} onDeleted={() => setMe(null)} />
       ) : path === "/inbox" ? (

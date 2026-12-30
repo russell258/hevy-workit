@@ -4,10 +4,12 @@ import { ChallengeDetails } from "./ChallengeDetails.tsx";
 import { FreeSlotHelp } from "./FreeSlotHelp.tsx";
 import { navigate } from "./router.ts";
 
-export function InvitePage({ token, me }: { token: string; me: Me | null }) {
+type Props = { token: string; me: Me | null; onLogOut: () => void };
+
+export function InvitePage({ token, me, onLogOut }: Props) {
   const [invite, setInvite] = useState<Invite>();
   const [detailed, setDetailed] = useState(false);
-  const [forecast, setForecast] = useState<Forecast["forecast"]>();
+  const [forecast, setForecast] = useState<Forecast["forecast"] | "unknown">();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,9 +20,10 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
 
   const canAccept = invite?.state === "open" && me !== null;
   useEffect(() => {
+    setForecast(undefined);
     if (!canAccept) return;
     // Only a preview: if it fails, accepting still works and the app decides later.
-    api.forecast().then((f) => setForecast(f.forecast), () => {});
+    api.forecast().then((f) => setForecast(f.forecast), () => setForecast("unknown"));
   }, [canAccept]);
 
   async function accept() {
@@ -58,7 +61,19 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
         <ChallengeDetails challenge={challenge} units={me?.units ?? invite.units} />
       </div>
 
-      {invite.state === "own" && home}
+      {invite.state === "own" && (
+        <section aria-labelledby="own">
+          <h2 id="own">You made this challenge</h2>
+          <p>You're logged in as <strong>{me?.username}</strong>, so you can't accept it yourself. Send the link to a friend.</p>
+          <p className="muted small">
+            Want to accept it with another Hevy account? Open the link in a private window, or log out here and connect that account.
+          </p>
+          <div className="actions">
+            <button className="button" onClick={() => navigate("/")}>Go to your challenges</button>
+            <button className="button" onClick={onLogOut}>Log out</button>
+          </div>
+        </section>
+      )}
       {invite.state === "accepted" && <><p>You've accepted this challenge.</p>{home}</>}
       {invite.state === "open" && !me && (
         <section>
@@ -85,6 +100,11 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
               <h2>Where you'll find it</h2>
               {forecast === "full" ? (
                 <FreeSlotHelp />
+              ) : forecast === "unknown" ? (
+                <p>
+                  In Hevy, in a 🎯 Challenges folder. We couldn't check whether you have a free routine for it. You can still
+                  accept: if there's no room, we'll tell you what to do and the clock won't start.
+                </p>
               ) : (
                 <p>
                   {forecast === "has_slot"

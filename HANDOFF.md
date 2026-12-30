@@ -14,7 +14,7 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1â
    - âœ… Done 30 Dec (not yet deployed): `/privacy` has the lawful bases, rights, 16+ limit, the exercise-permission note and the owner's email as contact (owner's choice). 16+ is also shown before login.
    - âœ… Done 30 Dec: after a disconnect, data is deleted at the second refused daily check (owner's choice), not after 7 days.
    - Requests for a copy of someone's data are answered by hand; there is no export button.
-2. **The two small fixes** under "To improve later" below.
+2. âœ… Done 30 Dec (not yet deployed): the two small invite-page fixes. The sender's view names the logged-in account and offers "Log out"; the accept page says so when the routine check fails.
 3. **Phase 8b.** Demo sender: every new user gets a starter challenge, so one judge can test alone. A sender only needs a `users` row, so **no third Hevy account should be needed**: make a house user without tokens. Watch for: `dailyUpkeep` would treat it as disconnected and erase it; starter challenges must not create a "friend"; `friendsOf` and sharing screens should hide it. Then onboarding, sender can cancel or resend, README with judge steps, 3 screenshots.
 4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 
@@ -110,10 +110,6 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1â
   - Two-sided invites grow connected accounts (the Community Choice prize).
   - The submission should note that the routine limit is the only friction, and that if challenge routines didn't count (like program routines), the flow would be one tap for everyone.
   - The demo sender account exists so a single judge can test the full loop alone.
-
-## To improve later (noted 30 Dec, not started)
-- **Invite page, sender's view:** when the sender opens their own link it only says "This is what your friend will see". It should say which account is logged in and how to switch (log out, or use a private window), because it looks like a dead end when testing with two accounts.
-- **Accept page:** if the routine check (`GET /api/delivery`) fails, the "Where you'll find it" section is silently left out. Say that we couldn't check, and that accepting still works.
 
 ## Open questions
 None blocking. Answered: Phase 0 checks (CLAUDE.md), award category (Best Utility), Discord questions (owner chose not to ask; see START HERE).
