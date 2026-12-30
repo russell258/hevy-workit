@@ -1,15 +1,20 @@
-const CONTACT_URL = "https://github.com/russell258/hevy-workit/issues";
+const CONTACT_EMAIL = "mistermekdonalds@gmail.com";
 
 export function PrivacyPage() {
   return (
     <main className="page prose">
       <p><a href="/">Workout Challenge</a></p>
       <h1>Privacy</h1>
-      <p className="muted">Last updated 29 December 2026</p>
+      <p className="muted">Last updated 30 December 2026</p>
       <p>
         Workout Challenge lets you send a friend a workout to do in Hevy. It is an independent app. It isn't made or
         endorsed by Hevy. We don't show ads, sell data or use analytics.
       </p>
+      <p>
+        One person runs it and is responsible for your data. For anything about privacy, write
+        to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+      </p>
+      <p>You must be 16 or older to use it. If we learn that someone is younger, we delete their data.</p>
 
       <h2>What we get from Hevy</h2>
       <ul className="bullets">
@@ -18,6 +23,10 @@ export function PrivacyPage() {
         <li>
           <strong>Your workouts:</strong> Hevy tells us each time you finish one, and we read it to see if it was a challenge.
           If it wasn't, we keep only its ID, for 30 days. If it was, we save the sets you did for the challenge's exercises.
+        </li>
+        <li>
+          <strong>Hevy's list of exercises:</strong> so you can pick from it. Hevy's connect screen also says we can change
+          exercises and pinned notes, because its permission covers both. We never do.
         </li>
         <li><strong>Access keys</strong> that let us do this, stored encrypted. We never see your Hevy password.</li>
       </ul>
@@ -28,6 +37,23 @@ export function PrivacyPage() {
         <li>Your time zone, to show the right deadline.</li>
         <li>If you turn on notifications, the address your browser gives us for sending them.</li>
         <li>One cookie that keeps you logged in, and one that protects the login itself.</li>
+      </ul>
+
+      <h2>Why we may use it</h2>
+      <p>European privacy law asks for a legal reason for each use. These are ours:</p>
+      <ul className="bullets">
+        <li>
+          <strong>To provide the app you asked for (contract):</strong> your account, access keys, routines, workouts, challenges,
+          inbox, time zone and login cookie. Without these the app can't work.
+        </li>
+        <li>
+          <strong>Because you agreed (consent):</strong> showing a friend your results, and sending notifications to your device.
+          You can withdraw either at any time. That doesn't affect what happened before.
+        </li>
+        <li>
+          <strong>To keep the app safe and reliable (legitimate interest):</strong> the cookie that protects the login, and the
+          IDs of workouts that weren't challenges, so we don't handle the same one twice.
+        </li>
       </ul>
 
       <h2>Who sees it</h2>
@@ -47,12 +73,22 @@ export function PrivacyPage() {
         your friends could see. Hevy doesn't let us delete a routine, so we empty ours and you can delete it in the Hevy app.
       </p>
       <p>
-        You can also disconnect in Hevy, under Apps and AI plugins. We check once a day, and delete your data a week after
-        we lose access, in case you want to come back.
+        You can also disconnect in Hevy, under Apps and AI plugins. We check once a day, and delete your data when a second
+        check confirms it, normally within two days. By then we can no longer empty our routine, so delete it in the Hevy app.
       </p>
+      <p>Until then we keep your data for as long as you use the app, except the workout IDs mentioned above.</p>
 
-      <h2>Questions</h2>
-      <p>Ask on <a href={CONTACT_URL}>the project's GitHub page</a>. Posts there are public, so leave out anything personal.</p>
+      <h2>Your rights</h2>
+      <p>You can ask us to:</p>
+      <ul className="bullets">
+        <li>show you the data we have about you, and give you a copy you can take elsewhere</li>
+        <li>correct it, delete it, or limit how we use it</li>
+        <li>stop a use that is based on our legitimate interest</li>
+      </ul>
+      <p>
+        Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. It's free, and we answer within a month. We may ask you to
+        show that the account is yours. You can also complain to the data protection authority where you live.
+      </p>
     </main>
   );
 }

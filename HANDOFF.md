@@ -11,14 +11,15 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1�
 
 **Do next, in this order. Ask the owner before starting; Phase 8b was on hold.**
 1. **Before the review application (around 5 Jan): bring privacy in line with the Developer Terms** (read 30 Dec, clauses 7–9).
-   - `/privacy` lacks a lawful basis for each purpose, users' rights (access, export, correction, complaint), and the 16+ age limit. The only contact is public GitHub issues; ask the owner for a private one.
-   - Data must go "without undue delay" when a connection ends. We wait 7 days (`KEEP_AFTER_DISCONNECT_MS` in `account/upkeep.ts`). Suggest deleting at the first or second failed daily check, and update the page to match.
+   - ✅ Done 30 Dec (not yet deployed): `/privacy` has the lawful bases, rights, 16+ limit, the exercise-permission note and the owner's email as contact (owner's choice). 16+ is also shown before login.
+   - ✅ Done 30 Dec: after a disconnect, data is deleted at the second refused daily check (owner's choice), not after 7 days.
+   - Requests for a copy of someone's data are answered by hand; there is no export button.
 2. **The two small fixes** under "To improve later" below.
 3. **Phase 8b.** Demo sender: every new user gets a starter challenge, so one judge can test alone. A sender only needs a `users` row, so **no third Hevy account should be needed**: make a house user without tokens. Watch for: `dailyUpkeep` would treat it as disconnected and erase it; starter challenges must not create a "friend"; `friendsOf` and sharing screens should hide it. Then onboarding, sender can cancel or resend, README with judge steps, 3 screenshots.
 4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 
 **Owner's to-do**
-- [ ] Hevy portal (developers.hevy.com/apps, needs the owner's login): change `modify-exercise` to `read-exercise`; check the name; add the privacy URL if there is a field for it (nobody has checked), otherwise put it in the review application. Reconnect once afterwards and check the exercise picker still loads.
+- [x] Hevy portal checked by the owner (30 Dec): there is **no privacy URL field**, and **permissions can't be changed** without making a new app. Decision: keep the app and its `modify-exercise` permission. Say in the review application that we only read the exercise list, that the write part was for a feature we dropped, and give the privacy link there. Add a line to `/privacy` too, because the consent screen says we can change exercises and pinned notes.
 - [ ] Apply for review around 5 Jan. State plainly that a sender sees a friend's results, what consent the friend gives, and how they stop it: clause 5 needs Hevy's approval for this. The owner chose not to ask on Discord (30 Dec), so the review is where it gets decided.
 - [ ] Live tests listed above.
 - [ ] Remove `vibetrainer` before 19 Jan 23:59 PST: duplicate accounts must not count towards Community Choice.
@@ -50,7 +51,7 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1�
   - `delivery/slot.ts`: builds the routine and creates or updates the slot. A failed delivery sets `users.delivery_error` (`hevy` = can retry, `reconnect` = must log in, `full` = no free routine), which stops the sweep retrying it; the user's "Try again" or a new login clears it.
   - `matching/slot.ts`: finds the challenge that was in the slot when the workout started and finishes it. A `missed` challenge can still become completed if the workout started before the deadline. `matching/score.ts`: the scoring rules.
   - `challenges.result` keeps the recipient's real sets. `GET /api/challenges` strips them for the sender unless `share_level` is `detailed`.
-  - `account/erase.ts`: deletes a user and every trace of them, including what friends could see. **Any new table or column with personal data must be covered there**; `test/account.test.ts` searches the whole database for leftovers. `account/upkeep.ts` runs daily at 03:00 UTC: finds people who disconnected in Hevy (deleted after 7 days) and drops workout ids after 30 days. **Keep `web/PrivacyPage.tsx` true when data handling changes.**
+  - `account/erase.ts`: deletes a user and every trace of them, including what friends could see. **Any new table or column with personal data must be covered there**; `test/account.test.ts` searches the whole database for leftovers. `account/upkeep.ts` runs daily at 03:00 UTC: finds people who disconnected in Hevy (deleted at the second refused daily check) and drops workout ids after 30 days. **Keep `web/PrivacyPage.tsx` true when data handling changes.**
   - `challenges/friends.ts`: who can be sent a challenge directly (an earlier accepted challenge in either direction, and they still share with you; max 5 unanswered). The invite then has `for_user_id`, and only that person can accept it.
   - `notify/notify.ts`: `notify(db, challengeId, event)` writes to the inboxes; call it in the same transaction as the status change. `notify/push.ts`: `pushPending` sends whatever hasn't been pushed, after every delivery job and every minute. Push only accepts the known browser push services.
   - `web/public/`: service worker, manifest and icons. Any new public file must be added to the list in `src/web.ts`.
@@ -124,7 +125,7 @@ None blocking. Answered: Phase 0 checks (CLAUDE.md), award category (Best Utilit
   - [x] Redirect (prod): `https://hevy-workit-production.up.railway.app/auth/hevy/callback`
   - [x] Webhook: `https://hevy-workit-production.up.railway.app/webhooks/hevy` (repeated failures make Hevy remove the URL, so check it after any outage)
   - Privacy: `https://hevy-workit-production.up.railway.app/privacy`
-- [ ] In the Hevy portal, change the exercise permission to read-only before the review
+- [x] Exercise permission stays `modify-exercise` (can't be changed; see START HERE)
 - [x] Test accounts
   - [x] free at 4/4: `duckie258` (the user's real account), connected 25 Dec
   - [x] free <4: `vibetrainer` (test account; now has the `🎯 Challenges` folder + 1 slot routine), connected 25 Dec

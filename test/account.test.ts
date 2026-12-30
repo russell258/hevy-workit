@@ -97,7 +97,7 @@ test("deletion goes ahead when Hevy is down or access is lost", async () => {
   expect(await wholeDatabase()).not.toContain(samId);
 });
 
-test("someone who disconnected in Hevy is deleted after a week, unless they come back", async () => {
+test("someone who disconnected in Hevy is deleted at the second refused daily check, unless they come back", async () => {
   const check = () => dailyUpkeep(ctx);
   const since = async () => (await ctx.db.select().from(users).where(eq(users.id, samId)))[0]?.disconnectedAt;
   const working = ctx.hevy.getUserInfo;
@@ -118,8 +118,12 @@ test("someone who disconnected in Hevy is deleted after a week, unless they come
   await login("sam");
   expect(await since()).toBeNull();
 
-  ctx.hevy.getUserInfo = async () => { throw new HevyApiError(401, "/v1/user/info"); };
-  await ctx.db.update(users).set({ disconnectedAt: new Date(Date.now() - 8 * DAY) }).where(eq(users.id, samId));
+  ctx.hevy.getUserInfo = async () => { throw new HevyApiError(failure, "/v1/user/info"); };
+  await ctx.db.update(users).set({ disconnectedAt: new Date(Date.now() - DAY) }).where(eq(users.id, samId));
+  failure = 503; // Hevy being down says nothing about whether they disconnected.
+  await check();
+  expect(await since()).toBeInstanceOf(Date);
+  failure = 401;
   await check();
   expect(await since()).toBeUndefined();
   expect(await ctx.db.select().from(users)).toHaveLength(1);

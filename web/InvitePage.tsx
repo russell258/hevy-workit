@@ -62,7 +62,7 @@ export function InvitePage({ token, me }: { token: string; me: Me | null }) {
       {invite.state === "accepted" && <><p>You've accepted this challenge.</p>{home}</>}
       {invite.state === "open" && !me && (
         <section>
-          <p>Connect your Hevy account to accept. You choose what {sender} sees before anything is shared. <a href="/privacy">Privacy</a></p>
+          <p>Connect your Hevy account to accept. You choose what {sender} sees before anything is shared. You must be 16 or older. <a href="/privacy">Privacy</a></p>
           <div className="actions">
             <a className="button primary" href={`/auth/hevy/start?next=${encodeURIComponent(`/i/${token}`)}`}>Connect with Hevy</a>
           </div>

@@ -84,7 +84,7 @@ function Welcome() {
       <h1>Dare a friend to do your workout</h1>
       <p>Pick the exercises, set the targets and send it over. They do it in Hevy as usual, and you both find out how it went.</p>
       <a className="button primary" href={LOGIN_URL}>Connect with Hevy</a>
-      <p className="muted small">You can disconnect at any time in Hevy, under Apps and AI plugins. <a href="/privacy">Privacy</a></p>
+      <p className="muted small">For people aged 16 and over. You can disconnect at any time in Hevy, under Apps and AI plugins. <a href="/privacy">Privacy</a></p>
     </main>
   );
 }

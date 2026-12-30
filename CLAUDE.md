@@ -68,7 +68,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - **Scopes** (set once, chosen to cover planned features so we don't have to re-request):
   - `read-workout`: fetch completed workouts; required for webhooks to fire
   - `modify-routine`: challenge slot + folder (includes read)
-  - `read-exercise`: the exercise picker. (The app was registered with `modify-exercise` for pinned notes; change it to read-only in the Hevy portal before the review.)
+  - `modify-exercise`: only its read part is used, for the exercise picker. It was chosen for pinned notes (dropped), and Hevy doesn't let an app's scopes be changed. Never use the write part.
   - `read-profile`: Pro status and kg/lb units
   - **Not requested:** `modify-workout` (we never write workouts), body measurements (health data under GDPR Art. 9; nothing uses it).
 - **Exercises:** built-in Hevy templates only (`is_custom == false`).
