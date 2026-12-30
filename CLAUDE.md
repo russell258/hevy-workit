@@ -61,7 +61,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - By default the sender sees: status, completion date, and per exercise hit / partly hit / missed.
 - The recipient can opt in to sharing their actual sets and weights.
 - Show a consent screen at accept time naming the sender and what they'll see. Add a "stop sharing" toggle per pair.
-- Ask Hevy in Discord to confirm this is fine. Record their answer here. **No answer yet: we're building on the assumption that it's yes (owner's decision, 29 Dec).**
+- Showing results to the sender needs Hevy's approval (clause 5). The owner chose not to ask on Discord (30 Dec); describe it plainly in the review application and record the outcome here.
 
 ## Decisions already made
 - **Auth:** OAuth only, never personal API keys.
@@ -73,7 +73,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
   - **Not requested:** `modify-workout` (we never write workouts), body measurements (health data under GDPR Art. 9; nothing uses it).
 - **Exercises:** built-in Hevy templates only (`is_custom == false`).
 - **Matching:** by `routine_id` only. No fuzzy matching.
-- **Demo mode:** a house "demo sender" account sends a starter challenge to any newly connected user, so a single judge can test the whole loop.
+- **Demo mode:** a house "demo sender" (a user in our database, no Hevy account needed) sends a starter challenge to any newly connected user, so a single judge can test the whole loop.
 
 ## Stack (default)
 - TypeScript, Node 20+, **Hono** HTTP server
@@ -101,7 +101,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - Clause 6(d): no cross-user stats, benchmarks or analytics.
 - Clause 7: request only the scopes the submitted features use (justify each in the review form). Respect disconnects.
 - Clause 9: on disconnect or erasure, delete their Hevy data and **our slot contents where possible**.
-- Publish `/privacy`. No Hevy logo; don't suggest Hevy endorses the app.
+- Publish `/privacy`. No Hevy logo; don't suggest Hevy endorses the app. The notice needs a lawful basis per purpose, user rights and the 16+ limit (clauses 7–8); data must go without undue delay after a disconnect (clause 9).
 
 ## Data model (first pass)
 - `users` (id, hevy_user_id unique, username, is_pro, units, slot_routine_id?, slot_folder_id?, time_zone?, delivery_error?: hevy|reconnect|full, slot_needs_clearing, disconnected_at?, created_at)
@@ -116,7 +116,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
 - `app_settings` (key, value)
 
 ## Env vars (never commit; `.env.example` lists names only)
-`DATABASE_URL, HEVY_CLIENT_ID, HEVY_CLIENT_SECRET, HEVY_REDIRECT_URI, APP_BASE_URL, SESSION_SECRET, ENCRYPTION_KEY, DEMO_SENDER_HEVY_USER_ID`
+`DATABASE_URL, HEVY_CLIENT_ID, HEVY_CLIENT_SECRET, HEVY_REDIRECT_URI, APP_BASE_URL, SESSION_SECRET, ENCRYPTION_KEY`
 
 ## Build phases (in order; each ends testable)
 0. **Spike (go/no-go):** a script does the OAuth flow for one account and saves real responses (tokens removed) to `fixtures/`. It checks:

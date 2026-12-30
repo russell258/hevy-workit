@@ -3,7 +3,40 @@
 Claude Code can't read the planning conversation, so this file carries its context.
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
-## Where we are (updated 29 Dec 2026, session 2)
+## START HERE: next steps (written 30 Dec 2026, end of session 2)
+The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1–7 and 8a are built and deployed. Everything is committed and pushed up to `272e416`.
+
+**Confirmed by the owner on the live app:** login, webhook, challenge loads into Hevy, slot reuse, queue, scoring, and the free-routine prompt ("Check again", 30 Dec).
+**Not confirmed on the live app yet:** push on a real phone (on iPhone also: does Hevy login return to the installed app?), "Send to", account deletion (use `vibetrainer`, do it last).
+
+**Do next, in this order. Ask the owner before starting; Phase 8b was on hold.**
+1. **Before the review application (around 5 Jan): bring privacy in line with the Developer Terms** (read 30 Dec, clauses 7–9).
+   - `/privacy` lacks a lawful basis for each purpose, users' rights (access, export, correction, complaint), and the 16+ age limit. The only contact is public GitHub issues; ask the owner for a private one.
+   - Data must go "without undue delay" when a connection ends. We wait 7 days (`KEEP_AFTER_DISCONNECT_MS` in `account/upkeep.ts`). Suggest deleting at the first or second failed daily check, and update the page to match.
+2. **The two small fixes** under "To improve later" below.
+3. **Phase 8b.** Demo sender: every new user gets a starter challenge, so one judge can test alone. A sender only needs a `users` row, so **no third Hevy account should be needed**: make a house user without tokens. Watch for: `dailyUpkeep` would treat it as disconnected and erase it; starter challenges must not create a "friend"; `friendsOf` and sharing screens should hide it. Then onboarding, sender can cancel or resend, README with judge steps, 3 screenshots.
+4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
+
+**Owner's to-do**
+- [ ] Hevy portal (developers.hevy.com/apps, needs the owner's login): change `modify-exercise` to `read-exercise`; check the name; add the privacy URL if there is a field for it (nobody has checked), otherwise put it in the review application. Reconnect once afterwards and check the exercise picker still loads.
+- [ ] Apply for review around 5 Jan. State plainly that a sender sees a friend's results, what consent the friend gives, and how they stop it: clause 5 needs Hevy's approval for this. The owner chose not to ask on Discord (30 Dec), so the review is where it gets decided.
+- [ ] Live tests listed above.
+- [ ] Remove `vibetrainer` before 19 Jan 23:59 PST: duplicate accounts must not count towards Community Choice.
+
+**Competition facts (from hevyapp.com/labs and /labs/rules, 30 Dec)**
+- One main category per entry. **Owner's choice: Best Utility** (€1,000, runner-up €500), judged on reliability, quick setup, real time saved, and whether people would miss it.
+- **Staff Favorite (€2,500) and Community Choice (€1,500) are automatic** for every finished entry. Staff Favorite: craft, ambition, clear fit with Hevy, finished enough to use daily. Community Choice: most connected Hevy accounts, counted 19 Jan 23:59 PST; without Hevy's approval we're capped at 10.
+- Needs: working link, testing steps, repo, 3 screenshots; judges use their own Hevy accounts. Form: `https://form.typeform.com/to/CEbSAyiA`. Hevy Pro isn't needed to have an app during the competition, but the terms require it otherwise.
+
+**Working tips from this session**
+- The owner's `npm run dev` watches this folder and applies migrations to the local database on every change. Build and test in a scratch copy (`git archive HEAD`), then copy the finished work in.
+- `drizzle-kit generate` fails without a terminal if one change both adds and drops columns on a table: generate twice (add, then drop).
+- Reading `.env*` and using `curl` are blocked. Let the app load its own env, and use Node's `fetch`.
+- The docs sites need a real browser (Playwright); plain fetches return an empty page.
+- Tests: `npm test` needs no database. For real Postgres, copy the local database under another name and drop it afterwards.
+- Commit only when the owner says so; the owner pushes.
+
+## Where we are: detail by phase (updated 29 Dec 2026, session 2)
 **Phase 0 is done: GO.** All checks (a)–(g) answered; results and exact API shapes are in CLAUDE.md under Phase 0. **Phase 1 code is done and deployed** at `https://hevy-workit-production.up.railway.app` (we stay on the Railway domain; no custom domain needed). **Phase 2 (OAuth) is done**: real login and two real token refreshes confirmed on localhost (29 Dec). **Phase 3 (webhook) code is done**: a locally signed event for a real workout went through the endpoint, queue and worker (29 Dec). Production login works, and a webhook sent by Hevy itself was received and stored (29 Dec), with no error recorded. **Phase 4 is in progress**: login page, exercise picker, challenge creation, time limit (days/hours/minutes), invite link + Web Share, accept + consent, stop-sharing, delivery-path decision, Path A slot and queue are done. **Phase 5 (completion for the slot) code is done**, tested with a fake Hevy; confirmed on the live app with a real workout, slot reuse and queue included (29 Dec). **Phase 6 was changed**: instead of pinned notes, a friend at 4/4 routines is asked to free one or go Pro, and the challenge waits. The dropped version is in a local git stash on the Mac. **Phase 7 (push + inbox, no email) code is done**; still to confirm with a real phone on the live app. **Phase 8a (privacy page, account deletion, disconnect check) and "Send to" (direct challenges to earlier friends) code is done.** Next: the owner checks the Hevy portal (name, permissions, privacy URL) and applies for review around 5 Jan; then Phase 8b (demo sender, onboarding, README, screenshots). The local and live apps have separate databases, so each makes its own slot routine; use `vibetrainer` on the live app only.
 
 **Repo state**
@@ -72,26 +105,17 @@ Claude Code can't read the planning conversation, so this file carries its conte
 - **Fuzzy "fallback" matching was dropped.** We match exactly on `routine_id`.
 - **Positioning:** friends, couples and gym partners. Not coaches, because that overlaps Hevy Coach, Hevy's own paid product.
 - **Competition angle:**
-  - Likely main category: Best Utility. Or Funniest Idea if it leans playful; decide before polishing.
+  - Main category: Best Utility (decided 30 Dec).
   - Two-sided invites grow connected accounts (the Community Choice prize).
   - The submission should note that the routine limit is the only friction, and that if challenge routines didn't count (like program routines), the flow would be one tap for everyone.
   - The demo sender account exists so a single judge can test the full loop alone.
 
-## Open questions (answer before or while building)
-Questions 1 and 2 haven't been answered by Hevy. Owner's decision (29 Dec): build as if both are yes; still worth asking before the review submission.
+## To improve later (noted 30 Dec, not started)
+- **Invite page, sender's view:** when the sender opens their own link it only says "This is what your friend will see". It should say which account is logged in and how to switch (log out, or use a private window), because it looks like a dead end when testing with two accounts.
+- **Accept page:** if the routine check (`GET /api/delivery`) fails, the "Where you'll find it" section is silently left out. Say that we couldn't check, and that accepting still works.
 
-1. Hevy Discord: is a sender seeing a completion summary (with recipient consent + a stop-sharing option) fine under Developer Terms clause 5?
-2. ~~Hevy Discord: pinned notes~~ (no longer used).
-3. Phase 0 checks (a)–(g) in CLAUDE.md, especially:
-   - (b) PUT keeps the routine id
-   - (d) a workout started after a PUT carries the routine_id
-   - (e) pinned notes show during an ad-hoc workout
-   - (f) whether pinned notes replace or stack with existing ones
-
-   If (b) or (d) fails → rethink Path A. If (e) fails → Path C becomes "I'm starting" only.
-
-   **✅ Answered 25 Dec: all pass except (c) (zero-exercise routines are rejected, so we use the planned "✅ Done" idle title). Notes stack. Details in CLAUDE.md Phase 0.**
-4. Main award category: Utility or Funniest Idea?
+## Open questions
+None blocking. Answered: Phase 0 checks (CLAUDE.md), award category (Best Utility), Discord questions (owner chose not to ask; see START HERE).
 
 ## Setup status (tick as you go)
 - [x] Railway project + Postgres + service on `https://hevy-workit-production.up.railway.app` (29 Dec)
@@ -101,11 +125,10 @@ Questions 1 and 2 haven't been answered by Hevy. Owner's decision (29 Dec): buil
   - [x] Webhook: `https://hevy-workit-production.up.railway.app/webhooks/hevy` (repeated failures make Hevy remove the URL, so check it after any outage)
   - Privacy: `https://hevy-workit-production.up.railway.app/privacy`
 - [ ] In the Hevy portal, change the exercise permission to read-only before the review
-- [ ] Test accounts: sender / free <4 routines / free at 4 routines / demo sender (4 of 10 pre-review slots)
+- [x] Test accounts
   - [x] free at 4/4: `duckie258` (the user's real account), connected 25 Dec
   - [x] free <4: `vibetrainer` (test account; now has the `🎯 Challenges` folder + 1 slot routine), connected 25 Dec
-- [ ] Discord questions asked (answers recorded in CLAUDE.md)
-- [ ] `.env` filled in locally (never committed)
+- [x] `.env` filled in locally (never committed)
 
 ## Key dates
 - Mid-week of 5 Jan: apply for Hevy review
