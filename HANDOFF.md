@@ -15,7 +15,11 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1�
    - ✅ Done 30 Dec: after a disconnect, data is deleted at the second refused daily check (owner's choice), not after 7 days.
    - Requests for a copy of someone's data are answered by hand; there is no export button.
 2. ✅ Done 30 Dec (not yet deployed): the two small invite-page fixes. The sender's view names the logged-in account and offers "Log out"; the accept page says so when the routine check fails.
-3. **Phase 8b.** Demo sender: every new user gets a starter challenge, so one judge can test alone. A sender only needs a `users` row, so **no third Hevy account should be needed**: make a house user without tokens. Watch for: `dailyUpkeep` would treat it as disconnected and erase it; starter challenges must not create a "friend"; `friendsOf` and sharing screens should hide it. Then onboarding, sender can cancel or resend, README with judge steps, 3 screenshots.
+3. **Phase 8b, in progress.**
+   - ✅ Demo sender and starter challenge (30 Dec, tested locally by the owner, not yet deployed): `challenges/starter.ts`. A `users` row with `hevy_user_id = 'house'`, made on first use. Sent at login to anyone without any challenge history.
+   - ✅ First-time guide (31 Dec): dims the page except the next thing to tap, from accepting the starter to sending a first challenge. `web/Spotlight.tsx` draws it, `web/tour.ts` remembers progress per account and device, and the steps are in `Home`, `InvitePage` and `NewChallengePage`. Elements are found by `data-tour`; keep those when changing the pages. Nobody who has already made a challenge sees it.
+   - Also: a short introduction on the invite page for people who follow a friend's link and don't know the app (nothing explains it today).
+   - Then: sender can cancel or resend, README with judge steps, 3 screenshots.
 4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 
 **Owner's to-do**

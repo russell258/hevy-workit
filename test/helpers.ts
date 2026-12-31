@@ -6,6 +6,7 @@ import { createSessions } from "../src/auth/session.ts";
 import { createTokenStore } from "../src/auth/tokens.ts";
 import { createExerciseCatalog } from "../src/challenges/catalog.ts";
 import { createTokenCipher } from "../src/crypto.ts";
+import type { Db } from "../src/db/client.ts";
 import * as schema from "../src/db/schema.ts";
 import { createHevyClient } from "../src/hevy/client.ts";
 import { createHevyOAuth } from "../src/hevy/oauth.ts";
@@ -17,7 +18,10 @@ const migrated = (async () => {
   return pg.dumpDataDir("none");
 })();
 
-export async function setup() {
+type Options = { giveStarter?: (db: Db, userId: string) => Promise<void> };
+
+/** Starter challenges are off unless a test asks for them. */
+export async function setup({ giveStarter }: Options = {}) {
   const db = drizzle(new PGlite({ loadDataDir: await migrated }), { schema });
 
   const hevyState = { tokenStatus: 200, expiresIn: 3600, tokenRequests: [] as Record<string, string>[], workoutStatus: 200, catalogRequests: 0, username: "sam",
@@ -103,6 +107,7 @@ export async function setup() {
     sessions: createSessions("x".repeat(32), false),
     catalog: createExerciseCatalog(hevy),
     enqueueDelivery: async (id) => deliveries.push(id),
+    giveStarter: giveStarter && ((id) => giveStarter(db, id)),
     pushPublicKey: "public-key",
     webhookSecret: "shh",
     enqueueWorkoutEvent: async (id) => enqueued.push(id),

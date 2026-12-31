@@ -1,5 +1,6 @@
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { HOUSE_HEVY_ID } from "../challenges/starter.ts";
 import { formatDue } from "../challenges/format.ts";
 import type { Db } from "../db/client.ts";
 import { challenges, invites, notifications, pairs, users } from "../db/schema.ts";
@@ -69,7 +70,8 @@ export async function notify(db: Db, challengeId: string, event: ChallengeEvent)
     .where(eq(challenges.id, challengeId));
   if (!row) return;
   // Without a pair nothing has been accepted yet, so there are no results to hold back.
-  const sharing = row.sharing ?? true;
+  // Our own sender has nobody reading its inbox.
+  const sharing = (row.sharing ?? true) && row.sender.hevyUserId !== HOUSE_HEVY_ID;
   const [other] = await db
     .select({ id: challenges.id })
     .from(challenges)

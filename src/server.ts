@@ -5,6 +5,7 @@ import { dailyUpkeep } from "./account/upkeep.ts";
 import { createSessions } from "./auth/session.ts";
 import { createTokenStore } from "./auth/tokens.ts";
 import { createExerciseCatalog } from "./challenges/catalog.ts";
+import { giveStarter } from "./challenges/starter.ts";
 import { requireEnv } from "./config.ts";
 import { createTokenCipher } from "./crypto.ts";
 import { createDb } from "./db/client.ts";
@@ -50,6 +51,7 @@ await queue.onSweep(async () => {
 
 await queue.onDaily(() => dailyUpkeep({ db, tokens, hevy, enqueueDelivery: queue.enqueueDelivery }));
 
+const catalog = createExerciseCatalog(hevy);
 const app = createApp({
   pingDb: () => pool.query("select 1"),
   db,
@@ -57,7 +59,8 @@ const app = createApp({
   hevy,
   tokens,
   sessions,
-  catalog: createExerciseCatalog(hevy),
+  catalog,
+  giveStarter: (userId) => giveStarter(db, userId, () => catalog.get(() => tokens.getAccessToken(userId))),
   pushPublicKey: pushKeys.publicKey,
   webhookSecret: clientSecret,
   enqueueDelivery: queue.enqueueDelivery,

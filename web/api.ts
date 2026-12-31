@@ -14,7 +14,7 @@ export type Challenge = {
 
 export type InviteLink = { token: string; expiresAt: string };
 type Progress = { dueAt: string | null; completedAt: string | null; result: ChallengeResult | null; place: number | null };
-export type ReceivedChallenge = Challenge & Progress & { sender: string };
+export type ReceivedChallenge = Challenge & Progress & { sender: string; starter: boolean };
 export type SentChallenge = Challenge & Progress & { needsSlot: boolean; recipient: string | null; invite: InviteLink | null; sentTo: string | null };
 export type ChallengeRequest = Challenge & { sender: string; token: string };
 export type Challenges = { sent: SentChallenge[]; requests: ChallengeRequest[]; received: ReceivedChallenge[]; deliveryError: "reconnect" | "hevy" | "full" | null };
@@ -26,6 +26,8 @@ export type Invite =
   | {
       state: "open" | "own" | "accepted";
       sender: string;
+      /** Sent by the app itself, for practice. */
+      starter: boolean;
       units: string;
       challenge: Pick<Challenge, "title" | "message" | "spec" | "dueInMinutes">;
     };

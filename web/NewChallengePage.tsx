@@ -4,7 +4,9 @@ import { EXERCISE_TYPES, LIMITS, targetsProblem, type Exercise, type Friend, typ
 import { api, type NewChallenge } from "./api.ts";
 import { ExercisePicker, describe } from "./ExercisePicker.tsx";
 import { navigate } from "./router.ts";
+import { Spotlight, type SpotlightStep } from "./Spotlight.tsx";
 import { TimeLimit } from "./TimeLimit.tsx";
+import { useTour } from "./tour.ts";
 
 type Field = "sets" | "reps" | "weight" | "minutes" | "seconds" | "distance";
 type Draft = { exercise: Exercise; values: Record<Field, string> };
@@ -50,7 +52,11 @@ function toTargets({ exercise, values }: Draft, units: string): NewChallenge["ex
   throw new Error(`${exercise.title} ${problem}`);
 }
 
-export function NewChallengePage({ units }: { units: string }) {
+const GUIDE = ["name", "exercise", "targets", "time", "save"] as const;
+
+export function NewChallengePage({ userId, units }: { userId: string; units: string }) {
+  const [stage, setStage] = useTour(userId);
+  const [at, setAt] = useState(0);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [dueInMinutes, setDueInMinutes] = useState(7 * 24 * 60);
@@ -66,13 +72,38 @@ export function NewChallengePage({ units }: { units: string }) {
     api.friends().then(setFriends, () => {});
   }, []);
 
-  const add = (exercise: Exercise) =>
+  const add = (exercise: Exercise) => {
     setDrafts((all) => [...all, { exercise, values: { ...EMPTY, sets: usesKm(exercise) ? "1" : "3" } }]);
+    if (GUIDE[at] === "exercise") setAt(at + 1);
+  };
   const change = (id: string, field: Field, value: string) =>
     setDrafts((all) => all.map((d) => (d.exercise.id === id ? { ...d, values: { ...d.values, [field]: value } } : d)));
 
+  const targetsReady = () => {
+    try {
+      return drafts.map((d) => toTargets(d, units)).length > 0;
+    } catch {
+      return false;
+    }
+  };
+  const next = (ready: boolean) => ({ label: "Next", disabled: !ready, onClick: () => setAt(at + 1) });
+  const steps: Record<(typeof GUIDE)[number], SpotlightStep> = {
+    name: { target: "name", title: "Give it a name", text: "Something your friend can't resist.", next: next(Boolean(title.trim())) },
+    exercise: { target: "exercise", title: "Pick an exercise", text: "Choose from Hevy's own list. You can add more later." },
+    targets: { target: "targets", title: "Set the target", text: "This is what your friend has to reach. Weight can stay empty: then any weight counts.", next: next(targetsReady()) },
+    time: { target: "time", title: "Set the time limit", text: "A week is a good start. The clock only starts when it's in your friend's Hevy.", next: next(dueInMinutes > 0) },
+    save: { target: "save", title: "Save it", text: "Next you'll get a link to send." },
+  };
+  // After an error they need to see the whole form.
+  const step = stage === "making" && !picking && !error ? steps[GUIDE[at]!] : null;
+
   async function save(event: FormEvent) {
     event.preventDefault();
+    // Enter in a field submits the form, which is too early while the guide is still going.
+    if (step && step.target !== "save") {
+      if (step.next && !step.next.disabled) step.next.onClick();
+      return;
+    }
     setError("");
     try {
       if (!title.trim()) throw new Error("Give your challenge a name");
@@ -81,6 +112,7 @@ export function NewChallengePage({ units }: { units: string }) {
       const exercises = drafts.map((d) => toTargets(d, units));
       setSaving(true);
       await api.createChallenge({ toUserId: toUserId || undefined, title, message, dueInMinutes, exercises });
+      if (stage === "making") setStage(toUserId ? "done" : "sending");
       navigate("/");
     } catch (err) {
       setError((err as Error).message);
@@ -90,9 +122,10 @@ export function NewChallengePage({ units }: { units: string }) {
 
   return (
     <main className="page">
+      {step && <Spotlight step={step} onSkip={() => setStage("done")} />}
       <h1>New challenge</h1>
       <form className="stack" onSubmit={save} noValidate>
-        <label>
+        <label data-tour="name">
           Name
           <input value={title} maxLength={LIMITS.title} placeholder="Leg Day Dare" onChange={(e) => setTitle(e.target.value)} />
         </label>
@@ -106,12 +139,12 @@ export function NewChallengePage({ units }: { units: string }) {
                   <div><h3>{d.exercise.title}</h3><p className="muted small">{describe(d.exercise)}</p></div>
                   <button type="button" className="link" aria-label={`Remove ${d.exercise.title}`} onClick={() => setDrafts((all) => all.filter((x) => x !== d))}>Remove</button>
                 </div>
-                <TargetFields draft={d} units={units} onChange={(field, value) => change(d.exercise.id, field, value)} />
+                <TargetFields tour={d === drafts[0]} draft={d} units={units} onChange={(field, value) => change(d.exercise.id, field, value)} />
               </li>
             ))}
           </ul>
           {drafts.length < LIMITS.exercises && (
-            <button type="button" className="button add" onClick={() => setPicking(true)}>Add an exercise</button>
+            <button type="button" className="button add" data-tour="exercise" onClick={() => setPicking(true)}>Add an exercise</button>
           )}
         </section>
 
@@ -120,7 +153,7 @@ export function NewChallengePage({ units }: { units: string }) {
           <textarea rows={3} value={message} maxLength={LIMITS.message} placeholder="Bet you can't finish this" onChange={(e) => setMessage(e.target.value)} />
         </label>
 
-        <TimeLimit minutes={dueInMinutes} onChange={setDueInMinutes} />
+        <div data-tour="time"><TimeLimit minutes={dueInMinutes} onChange={setDueInMinutes} /></div>
 
         {friends.length > 0 && (
           <label>
@@ -134,7 +167,7 @@ export function NewChallengePage({ units }: { units: string }) {
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
-          <button className="button primary" disabled={saving}>{saving ? "Saving…" : toUserId ? "Send challenge" : "Save challenge"}</button>
+          <button className="button primary" data-tour="save" disabled={saving}>{saving ? "Saving…" : toUserId ? "Send challenge" : "Save challenge"}</button>
           <button type="button" className="button" onClick={() => navigate("/")}>Cancel</button>
         </div>
       </form>
@@ -143,9 +176,9 @@ export function NewChallengePage({ units }: { units: string }) {
   );
 }
 
-type TargetFieldsProps = { draft: Draft; units: string; onChange: (field: Field, value: string) => void };
+type TargetFieldsProps = { tour: boolean; draft: Draft; units: string; onChange: (field: Field, value: string) => void };
 
-function TargetFields({ draft, units, onChange }: TargetFieldsProps) {
+function TargetFields({ tour, draft, units, onChange }: TargetFieldsProps) {
   const { exercise, values } = draft;
   const metrics: Metric[] = EXERCISE_TYPES[exercise.type].metrics;
   const unit = usesPounds(units) ? "lb" : "kg";
@@ -158,7 +191,7 @@ function TargetFields({ draft, units, onChange }: TargetFieldsProps) {
   );
 
   return (
-    <div className="fields">
+    <div className="fields" data-tour={tour ? "targets" : undefined}>
       {field("sets", "Sets")}
       {metrics.includes("reps") && field("reps", "Reps")}
       {metrics.includes("distanceMeters") && field("distance", usesKm(exercise) ? "Distance (km)" : "Distance (m)", usesKm(exercise) ? "any" : "")}

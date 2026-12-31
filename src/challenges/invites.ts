@@ -9,6 +9,7 @@ import type { Db } from "../db/client.ts";
 import { challenges, invites, pairs, users } from "../db/schema.ts";
 import { notify } from "../notify/notify.ts";
 import { friendsOf } from "./friends.ts";
+import { HOUSE_HEVY_ID, isHouse } from "./starter.ts";
 import type { Sharing } from "./metrics.ts";
 
 const INVITE_DAYS = 14;
@@ -68,6 +69,7 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
       .select({
         ...inviteFields,
         sender: users.username,
+        senderHevyId: users.hevyUserId,
         units: users.units,
         challenge: {
           title: challenges.title,
@@ -84,7 +86,7 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
     if (!row) return c.json({ error: "This invite link doesn't work" }, 404);
     const state = inviteState(row, await sessions.userId(c));
     if (state === "taken" || state === "expired") return c.json({ state });
-    return c.json({ state, sender: row.sender, units: row.units, challenge: row.challenge });
+    return c.json({ state, sender: row.sender, starter: row.senderHevyId === HOUSE_HEVY_ID, units: row.units, challenge: row.challenge });
   });
 
   app.post("/api/invites/:token/accept", auth, limit, async (c) => {
@@ -104,15 +106,18 @@ export function createInviteRoutes({ db, sessions, enqueueDelivery }: InviteDeps
       if (current !== "open") return current;
 
       const consent = { shareLevel: parsed.data.sharing, sharingEnabled: true, consentedAt: new Date() };
-      const [pair] = await tx
-        .insert(pairs)
-        .values({ senderId: invite.senderId, recipientId: me, ...consent })
-        .onConflictDoUpdate({ target: [pairs.senderId, pairs.recipientId], set: consent })
-        .returning({ id: pairs.id });
+      // Nobody sees how a starter challenge goes, so there is nothing to agree to and no friend to add.
+      const [pair] = (await isHouse(tx, invite.senderId))
+        ? []
+        : await tx
+            .insert(pairs)
+            .values({ senderId: invite.senderId, recipientId: me, ...consent })
+            .onConflictDoUpdate({ target: [pairs.senderId, pairs.recipientId], set: consent })
+            .returning({ id: pairs.id });
       await tx.update(invites).set({ acceptedBy: me, acceptedAt: new Date() }).where(eq(invites.id, invite.id));
       await tx
         .update(challenges)
-        .set({ pairId: pair!.id, recipientId: me, status: "queued" })
+        .set({ pairId: pair?.id, recipientId: me, status: "queued" })
         .where(eq(challenges.id, invite.challengeId));
       const { timeZone } = parsed.data;
       if (timeZone) await tx.update(users).set({ timeZone }).where(eq(users.id, me));

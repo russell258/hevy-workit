@@ -119,3 +119,9 @@ ol.bullets { list-style: decimal; margin: 0; }
 .prose { gap: 1rem; }
 .prose h2 { margin-top: 0.75rem; }
 .prose .bullets { display: grid; gap: 0.375rem; }
+
+.spotlight-blocker { position: fixed; z-index: 10; }
+.spotlight-ring { position: fixed; z-index: 11; border-radius: var(--radius); box-shadow: 0 0 0 3px var(--accent), 0 0 0 200vmax rgb(0 0 0 / 0.65); pointer-events: none; }
+.spotlight-bubble { position: fixed; z-index: 12; display: grid; gap: 0.5rem; padding: 1rem; border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.spotlight-bubble:focus { outline: none; }
+.spotlight-bubble .actions { align-items: center; }

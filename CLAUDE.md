@@ -73,7 +73,7 @@ The first invite is sent by the sender over any messenger they already use (Web 
   - **Not requested:** `modify-workout` (we never write workouts), body measurements (health data under GDPR Art. 9; nothing uses it).
 - **Exercises:** built-in Hevy templates only (`is_custom == false`).
 - **Matching:** by `routine_id` only. No fuzzy matching.
-- **Demo mode:** a house "demo sender" (a user in our database, no Hevy account needed) sends a starter challenge to any newly connected user, so a single judge can test the whole loop.
+- **Demo mode:** a house "demo sender" (a user in our database, no Hevy account needed) sends a starter challenge to newly connected users, so a single judge can test the whole loop. Not to people who log in through a friend's link: they do that one first (30 Dec). It creates no pair, so nobody sees the result and it adds no friend.
 
 ## Stack (default)
 - TypeScript, Node 20+, **Hono** HTTP server

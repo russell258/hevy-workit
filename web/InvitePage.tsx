@@ -3,6 +3,8 @@ import { api, type Forecast, type Invite, type Me } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
 import { FreeSlotHelp } from "./FreeSlotHelp.tsx";
 import { navigate } from "./router.ts";
+import { Spotlight } from "./Spotlight.tsx";
+import { useTour } from "./tour.ts";
 
 type Props = { token: string; me: Me | null; onLogOut: () => void };
 
@@ -10,6 +12,7 @@ export function InvitePage({ token, me, onLogOut }: Props) {
   const [invite, setInvite] = useState<Invite>();
   const [detailed, setDetailed] = useState(false);
   const [forecast, setForecast] = useState<Forecast["forecast"] | "unknown">();
+  const [stage, setStage] = useTour(me?.id);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -52,10 +55,18 @@ export function InvitePage({ token, me, onLogOut }: Props) {
     );
   }
 
-  const { sender, challenge } = invite;
+  const { sender, starter, challenge } = invite;
+  // Without a free routine there is something to read first.
+  const guiding = starter && canAccept && stage === null && forecast !== undefined && forecast !== "full" && !error;
   return (
     <main className="page">
-      <h1>{invite.state === "own" ? "This is what your friend will see" : `${sender} challenged you`}</h1>
+      {guiding && (
+        <Spotlight
+          step={{ target: "accept-starter", title: "Accept it", text: "We'll add it to your Hevy app as a routine. Your own routines stay as they are." }}
+          onSkip={() => setStage("done")}
+        />
+      )}
+      <h1>{invite.state === "own" ? "This is what your friend will see" : starter ? "Try it yourself first" : `${sender} challenged you`}</h1>
       <div className="card">
         <h2>{challenge.title}</h2>
         <ChallengeDetails challenge={challenge} units={me?.units ?? invite.units} />
@@ -85,16 +96,25 @@ export function InvitePage({ token, me, onLogOut }: Props) {
       )}
       {invite.state === "open" && me && (
         <section aria-labelledby="consent">
-          <h2 id="consent">What {sender} will see</h2>
-          <ul className="bullets">
-            <li>Whether you finished, and when</li>
-            <li>For each exercise: hit, partly hit or missed</li>
-          </ul>
-          <label className="check">
-            <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
-            <span>Also share my actual sets and weights</span>
-          </label>
-          <p className="muted small">This covers challenges from {sender} only, not your other workouts. You can change it or stop sharing on your home page.</p>
+          {starter ? (
+            <>
+              <h2 id="consent">This one is for practice</h2>
+              <p>Nobody else sees how it goes. When a friend challenges you, you choose here what they see.</p>
+            </>
+          ) : (
+            <>
+              <h2 id="consent">What {sender} will see</h2>
+              <ul className="bullets">
+                <li>Whether you finished, and when</li>
+                <li>For each exercise: hit, partly hit or missed</li>
+              </ul>
+              <label className="check">
+                <input type="checkbox" checked={detailed} onChange={(e) => setDetailed(e.target.checked)} />
+                <span>Also share my actual sets and weights</span>
+              </label>
+              <p className="muted small">This covers challenges from {sender} only, not your other workouts. You can change it or stop sharing on your home page.</p>
+            </>
+          )}
           {forecast && (
             <>
               <h2>Where you'll find it</h2>
@@ -116,7 +136,7 @@ export function InvitePage({ token, me, onLogOut }: Props) {
           )}
           {alert}
           <div className="actions">
-            <button className="button primary" disabled={saving} onClick={accept}>{saving ? "Accepting…" : "Accept and share this"}</button>
+            <button className="button primary" data-tour="accept-starter" disabled={saving} onClick={accept}>{saving ? "Accepting…" : starter ? "Accept" : "Accept and share this"}</button>
             <button className="button" onClick={() => navigate("/")}>Not now</button>
           </div>
         </section>

@@ -10,6 +10,7 @@ import type { Db } from "../db/client.ts";
 import { challenges, invites, pairs, users } from "../db/schema.ts";
 import { MAX_UNANSWERED, countUnanswered, friendsOf } from "./friends.ts";
 import { newInviteToken } from "./invites.ts";
+import { HOUSE_HEVY_ID } from "./starter.ts";
 import { queueOrder } from "../delivery/deliver.ts";
 import { notify } from "../notify/notify.ts";
 import type { ExerciseCatalog } from "./catalog.ts";
@@ -109,7 +110,7 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog, enqueueDe
         .where(eq(challenges.senderId, me))
         .orderBy(desc(challenges.createdAt)),
       db
-        .select({ ...summary, ...progress, sender: users.username })
+        .select({ ...summary, ...progress, sender: users.username, starter: sql<boolean>`${users.hevyUserId} = ${HOUSE_HEVY_ID}` })
         .from(challenges)
         .innerJoin(users, eq(users.id, challenges.senderId))
         .leftJoin(waiting, eq(waiting.id, challenges.id))

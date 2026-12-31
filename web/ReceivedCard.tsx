@@ -48,7 +48,7 @@ export function ReceivedCard({ challenge: c, units, deliveryError, onChange }: P
     <li className={open ? "card" : "card ended"}>
       <div className="heading"><div><h3>{c.title}</h3><p className="muted small">From {c.sender}</p></div><span className="tag">{tag}</span></div>
       {c.status === "active" && (
-        <p className="where">It's in Hevy. Open the 🎯 Challenges folder under your routines and start it from there.</p>
+        <p className="where" data-tour="in-hevy">It's in Hevy. Open the 🎯 Challenges folder under your routines and start it from there.</p>
       )}
       {isLoading(c) && !deliveryError && <p className="where" role="status">Adding it to Hevy…</p>}
       {isLoading(c) && deliveryError === "full" && (
@@ -78,7 +78,7 @@ export function ReceivedCard({ challenge: c, units, deliveryError, onChange }: P
           {c.status === "queued" && (c.place ?? 0) > 2 && (
             <button className="button" disabled={busy} onClick={() => run(() => api.doNext(c.id))}>Do this next</button>
           )}
-          <button className="link" disabled={busy} onClick={() => confirm(`Decline "${c.title}"? ${c.sender} will see that you declined.`) && run(() => api.decline(c.id))}>Decline</button>
+          <button className="link" disabled={busy} onClick={() => confirm(`Decline "${c.title}"?${c.starter ? "" : ` ${c.sender} will see that you declined.`}`) && run(() => api.decline(c.id))}>Decline</button>
         </div>
       )}
     </li>

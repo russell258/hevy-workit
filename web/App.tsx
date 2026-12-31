@@ -70,9 +70,9 @@ export function App() {
       ) : path === "/inbox" ? (
         <InboxPage onRead={countUnread} />
       ) : path === "/new" ? (
-        <NewChallengePage units={me.units} />
+        <NewChallengePage userId={me.id} units={me.units} />
       ) : (
-        <Home units={me.units} />
+        <Home userId={me.id} units={me.units} />
       )}
     </>
   );

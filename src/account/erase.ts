@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { TokenStore } from "../auth/tokens.ts";
 import type { Db } from "../db/client.ts";
-import { challenges, notifications, slotLoads, users } from "../db/schema.ts";
+import { HOUSE_HEVY_ID } from "../challenges/starter.ts";
+import { challenges, invites, notifications, slotLoads, users } from "../db/schema.ts";
 import { blankRoutine } from "../delivery/slot.ts";
 import type { HevyClient } from "../hevy/client.ts";
 
@@ -32,6 +33,15 @@ export async function emptySlot({ db, tokens, hevy }: EraseDeps, userId: string)
 /** Deletes the user and everything about them, including what other people could see. */
 export async function eraseUser({ db, enqueueDelivery }: EraseDeps, userId: string): Promise<void> {
   const affected = await db.transaction(async (tx) => {
+    // Their starter challenge was made only for them.
+    const starters = await tx
+      .select({ id: challenges.id })
+      .from(challenges)
+      .innerJoin(users, eq(users.id, challenges.senderId))
+      .leftJoin(invites, eq(invites.challengeId, challenges.id))
+      .where(and(eq(users.hevyUserId, HOUSE_HEVY_ID), or(eq(challenges.recipientId, userId), eq(invites.forUserId, userId))));
+    if (starters.length) await tx.delete(challenges).where(inArray(challenges.id, starters.map((c) => c.id)));
+
     // Challenges they received belong to the sender, so those stay, without any trace of how it went.
     const received = await tx
       .update(challenges)

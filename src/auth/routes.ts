@@ -13,12 +13,14 @@ export type AuthDeps = {
   hevy: HevyClient;
   tokens: TokenStore;
   sessions: Sessions;
+  /** Sends a first challenge to people who come without one. */
+  giveStarter?: (userId: string) => Promise<void>;
 };
 
 // Only our own invite pages, so the login link can't be used to redirect people elsewhere.
 const safeNext = (next: string | undefined) => (next && /^\/i\/[\w-]+$/.test(next) ? next : "/");
 
-export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps) {
+export function createAuthRoutes({ db, oauth, hevy, tokens, sessions, giveStarter }: AuthDeps) {
   const app = new Hono();
 
   app.get("/auth/hevy/start", async (c) => {
@@ -36,7 +38,12 @@ export function createAuthRoutes({ db, oauth, hevy, tokens, sessions }: AuthDeps
     try {
       const tokenSet = await oauth.exchangeCode(code);
       const hevyUser = await hevy.getUserInfo(tokenSet.accessToken);
-      await sessions.start(c, await tokens.saveLogin(hevyUser, tokenSet));
+      const userId = await tokens.saveLogin(hevyUser, tokenSet);
+      await sessions.start(c, userId);
+      // People who follow a friend's link already have a challenge to do. A failure here must not stop the login.
+      if (expected.next === "/") {
+        await giveStarter?.(userId).catch((err) => console.error("Couldn't send the starter challenge:", err instanceof Error ? err.message : "unknown error"));
+      }
     } catch (err) {
       console.error("Hevy login failed:", err instanceof Error ? err.message : "unknown error");
       return c.text("We couldn't connect to Hevy. Please try again.", 502);

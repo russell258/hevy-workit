@@ -7,6 +7,8 @@ import { ReceivedCard, isLoading } from "./ReceivedCard.tsx";
 import { navigate } from "./router.ts";
 import { SendButton } from "./SendButton.tsx";
 import { SharingSettings } from "./SharingSettings.tsx";
+import { Spotlight, type SpotlightStep } from "./Spotlight.tsx";
+import { useTour, type TourStage } from "./tour.ts";
 
 const RELOAD_MS = 2000;
 const localDue = (dueAt: string) => formatDue(new Date(dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -33,7 +35,48 @@ function sentStatus(c: SentChallenge): string {
   }
 }
 
-export function Home({ units }: { units: string }) {
+/** The next step for someone who hasn't sent a challenge yet, or null when there is nothing to point at. */
+function guide(c: Challenges, stage: TourStage | null, go: (stage: TourStage) => void): (SpotlightStep & { skipTo?: TourStage }) | null {
+  if (stage === "done") return null;
+  if (stage === "sending") {
+    if (!c.sent.some(needsLink)) return null;
+    return {
+      target: "send",
+      title: "Now send it to a friend",
+      text: "Share the link in any chat. Your friend opens it, connects Hevy and accepts. We'll tell you how it goes.",
+      next: { label: "Finish", onClick: () => go("done") },
+    };
+  }
+  if (c.sent.length > 0) return null;
+  if (stage === null && c.requests.length > 0) {
+    return { target: "accept", title: "Start here", text: "Here's a small challenge to show you how it works. Tap Accept to look at it." };
+  }
+  const [first] = c.received;
+  if (first && isLoading(first)) return null;
+  if (stage === null && first?.status === "active") {
+    return {
+      target: "in-hevy",
+      title: "It's in your Hevy app",
+      text: "Start that routine in Hevy, tick off your sets and finish the workout as usual. Your result then shows up here.",
+      next: { label: "Got it", onClick: () => go("in_hevy") },
+    };
+  }
+  const finished = c.received.some((r) => r.status === "completed" || r.status === "partial");
+  if (stage === "later" && !finished) return null;
+  return {
+    target: "new",
+    title: finished ? "Done! Now challenge a friend" : "Challenge a friend",
+    text: finished ? "That's all there is to it. Make your own and send it to someone." : "Make your own and send it to someone. It takes about a minute.",
+    skipLabel: "Later",
+    // Comes back once, after their first result.
+    skipTo: finished ? "done" : "later",
+  };
+}
+
+const needsLink = (c: SentChallenge) => c.status === "pending" && !c.sentTo;
+
+export function Home({ userId, units }: { userId: string; units: string }) {
+  const [stage, setStage] = useTour(userId);
   const [challenges, setChallenges] = useState<Challenges>();
   const [error, setError] = useState("");
 
@@ -63,15 +106,25 @@ export function Home({ units }: { units: string }) {
     return () => clearInterval(timer);
   }, [waitingForHevy, load]);
 
+  const step = challenges && !error ? guide(challenges, stage, setStage) : null;
+  const firstToSend = challenges?.sent.find(needsLink)?.id;
+
+  function startNew() {
+    if (step?.target === "new") setStage("making");
+    navigate("/new");
+  }
+  const skip = () => setStage(step?.skipTo ?? "done");
+
   return (
     <main className="page">
+      {step && <Spotlight step={step} onSkip={skip} />}
       <div className="heading">
         <h1>Your challenges</h1>
-        <button className="button primary" onClick={() => navigate("/new")}>New challenge</button>
+        <button className="button primary" data-tour="new" onClick={startNew}>New challenge</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!challenges && !error && <p className="muted">Loading…</p>}
-      {challenges && challenges.sent.length + challenges.received.length + challenges.requests.length > 0 && <PushSetup prompt />}
+      {challenges && challenges.sent.length + challenges.received.length > 0 && <PushSetup prompt />}
       {challenges && challenges.requests.length > 0 && (
         <section aria-labelledby="requests">
           <h2 id="requests">Waiting for your answer</h2>
@@ -81,7 +134,7 @@ export function Home({ units }: { units: string }) {
                 <div className="heading"><h3>{c.title}</h3><span className="tag">From {c.sender}</span></div>
                 <ChallengeDetails challenge={c} units={units} />
                 <div className="actions">
-                  <button className="button primary" onClick={() => navigate(`/i/${c.token}`)}>Accept…</button>
+                  <button className="button primary" data-tour="accept" onClick={() => navigate(`/i/${c.token}`)}>Accept…</button>
                   <button className="link" onClick={() => api.declineInvite(c.token).then(load, (err: Error) => setError(err.message))}>Decline</button>
                 </div>
               </li>
@@ -113,7 +166,7 @@ export function Home({ units }: { units: string }) {
                 <ChallengeDetails challenge={c} units={units} />
                 {c.dueAt && c.status === "active" && <p className="small">Due {localDue(c.dueAt)}</p>}
                 {c.completedAt && <p className="small">Finished {localDue(c.completedAt)}</p>}
-                {c.status === "pending" && !c.sentTo && <SendButton challenge={c} />}
+                {needsLink(c) && <div data-tour={c.id === firstToSend ? "send" : undefined}><SendButton challenge={c} /></div>}
               </li>
             ))}
           </ul>

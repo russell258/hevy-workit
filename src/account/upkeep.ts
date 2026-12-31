@@ -1,5 +1,6 @@
-import { eq, lt } from "drizzle-orm";
+import { eq, lt, ne } from "drizzle-orm";
 import { lostAccess } from "../auth/tokens.ts";
+import { HOUSE_HEVY_ID } from "../challenges/starter.ts";
 import { users, webhookEvents } from "../db/schema.ts";
 import type { HevyClient } from "../hevy/client.ts";
 import { eraseUser, type EraseDeps } from "./erase.ts";
@@ -18,7 +19,7 @@ type UpkeepDeps = EraseDeps & { hevy: Pick<HevyClient, "getUserInfo"> };
 export async function dailyUpkeep(deps: UpkeepDeps): Promise<void> {
   const { db, tokens, hevy } = deps;
   const gone: string[] = [];
-  for (const { id, disconnectedAt } of await db.select().from(users)) {
+  for (const { id, disconnectedAt } of await db.select().from(users).where(ne(users.hevyUserId, HOUSE_HEVY_ID))) {
     const byId = eq(users.id, id);
     try {
       const { username, isPro, weightUnit } = await hevy.getUserInfo(await tokens.getAccessToken(id));
