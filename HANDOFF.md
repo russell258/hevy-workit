@@ -18,7 +18,8 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1�
 3. **Phase 8b, in progress.**
    - ✅ Demo sender and starter challenge (30 Dec, tested locally by the owner, not yet deployed): `challenges/starter.ts`. A `users` row with `hevy_user_id = 'house'`, made on first use. Sent at login to anyone without any challenge history.
    - ✅ First-time guide (31 Dec): dims the page except the next thing to tap, from accepting the starter to sending a first challenge. `web/Spotlight.tsx` draws it, `web/tour.ts` remembers progress per account and device, and the steps are in `Home`, `InvitePage` and `NewChallengePage`. Elements are found by `data-tour`; keep those when changing the pages. Nobody who has already made a challenge sees it.
-   - Also: a short introduction on the invite page for people who follow a friend's link and don't know the app (nothing explains it today).
+   - ✅ "How it works" on the invite page for people who aren't logged in (31 Dec).
+   - To test on the live app: open an invite link from inside WhatsApp, Telegram and Instagram. Their built-in browsers may ask for the Hevy login again and usually can't do push. If that's a problem, add an "Open in your browser" hint.
    - Then: sender can cancel or resend, README with judge steps, 3 screenshots.
 4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 

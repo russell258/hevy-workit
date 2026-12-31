@@ -87,7 +87,13 @@ export function InvitePage({ token, me, onLogOut }: Props) {
       )}
       {invite.state === "accepted" && <><p>You've accepted this challenge.</p>{home}</>}
       {invite.state === "open" && !me && (
-        <section>
+        <section aria-labelledby="how">
+          <h2 id="how">How it works</h2>
+          <ol className="bullets">
+            <li>Connect Hevy, the workout app. A free account is enough.</li>
+            <li>Accept, and the challenge appears in Hevy as a routine. Do it there as usual.</li>
+            <li>You and {sender} both see how it went.</li>
+          </ol>
           <p>Connect your Hevy account to accept. You choose what {sender} sees before anything is shared. You must be 16 or older. <a href="/privacy">Privacy</a></p>
           <div className="actions">
             <a className="button primary" href={`/auth/hevy/start?next=${encodeURIComponent(`/i/${token}`)}`}>Connect with Hevy</a>
