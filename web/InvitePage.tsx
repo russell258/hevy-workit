@@ -111,6 +111,8 @@ export function InvitePage({ token, me, onLogOut }: Props) {
             <>
               <h2 id="consent">What {sender} will see</h2>
               <ul className="bullets">
+                <li>Your Hevy username</li>
+                <li>How it's going: waiting, needs a free routine, started, missed or declined</li>
                 <li>Whether you finished, and when</li>
                 <li>For each exercise: hit, partly hit or missed</li>
               </ul>
