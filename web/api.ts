@@ -78,6 +78,7 @@ export const api = {
   challenges: () => request<Challenges>("/api/challenges"),
   createChallenge: (challenge: NewChallenge) => request<Challenge>("/api/challenges", challenge),
   renewInvite: (challengeId: string) => request<InviteLink>(`/api/challenges/${challengeId}/invite`, {}),
+  deleteChallenge: (challengeId: string) => request<void>(`/api/challenges/${challengeId}/delete`, {}),
   invite: (token: string) => request<Invite>(`/api/invites/${encodeURIComponent(token)}`),
   acceptInvite: (token: string, sharing: Sharing) =>
     request<void>(`/api/invites/${encodeURIComponent(token)}/accept`, {

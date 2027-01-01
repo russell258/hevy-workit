@@ -82,3 +82,24 @@ test("one friend can only have a few unanswered challenges from you", async () =
   expect((await get("/api/challenges", sam)).requests).toEqual([]);
   expect((await create(alex, id.sam)).status).toBe(201);
 });
+
+test("the sender can delete a challenge nobody has accepted, and its link and notification go too", async () => {
+  await create(alex, id.sam);
+  const { token, id: challengeId } = (await get("/api/challenges", sam)).requests[0];
+  expect((await post(`/api/challenges/${challengeId}/delete`, sam)).status).toBe(409);
+  expect((await post(`/api/challenges/${challengeId}/delete`, alex)).status).toBe(204);
+  expect((await get("/api/challenges", sam)).requests).toEqual([]);
+  expect(await inbox(sam)).not.toContain("alex challenged you");
+  expect((await accept(sam, token)).status).toBe(404);
+  expect((await get("/api/challenges", alex)).sent).toHaveLength(1);
+});
+
+test("an accepted or declined challenge can't be deleted", async () => {
+  const [accepted] = (await get("/api/challenges", alex)).sent;
+  expect((await post(`/api/challenges/${accepted.id}/delete`, alex)).status).toBe(409);
+  await create(alex, id.sam);
+  const { token, id: declined } = (await get("/api/challenges", sam)).requests[0];
+  await post(`/api/invites/${token}/decline`, sam);
+  expect((await post(`/api/challenges/${declined}/delete`, alex)).status).toBe(409);
+  expect((await get("/api/challenges", alex)).sent).toHaveLength(2);
+});

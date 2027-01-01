@@ -158,6 +158,22 @@ export function createChallengeRoutes({ db, sessions, tokens, catalog, enqueueDe
     return c.json(link);
   });
 
+  app.post("/api/challenges/:id{[0-9a-f-]{36}}/delete", auth, async (c) => {
+    const mine = and(eq(challenges.id, c.req.param("id")), eq(challenges.senderId, c.var.user.id));
+    const deleted = await db.transaction(async (tx) => {
+      // Accepting locks the invite first too. Waiting for it here shows whether someone just accepted.
+      await tx
+        .select({ id: invites.id })
+        .from(invites)
+        .innerJoin(challenges, eq(challenges.id, invites.challengeId))
+        .where(mine)
+        .for("update", { of: invites });
+      return tx.delete(challenges).where(and(mine, eq(challenges.status, "pending"))).returning({ id: challenges.id });
+    });
+    if (!deleted.length) return c.json({ error: "This challenge can't be deleted any more" }, 409);
+    return c.body(null, 204);
+  });
+
   app.post("/api/challenges", auth, bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
     const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) {

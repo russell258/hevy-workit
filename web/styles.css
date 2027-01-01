@@ -125,3 +125,7 @@ ol.bullets { list-style: decimal; margin: 0; }
 .spotlight-bubble { position: fixed; z-index: 12; display: grid; gap: 0.5rem; padding: 1rem; border-radius: var(--radius); background: var(--surface); color: var(--ink); }
 .spotlight-bubble:focus { outline: none; }
 .spotlight-bubble .actions { align-items: center; }
+
+.history summary { min-height: 44px; align-content: center; cursor: pointer; }
+.history summary h2 { display: inline; }
+.history[open] summary { margin-bottom: 0.75rem; }

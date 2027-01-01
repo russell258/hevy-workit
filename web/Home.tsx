@@ -1,39 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatDue } from "../src/challenges/format.ts";
-import { api, type Challenges, type SentChallenge } from "./api.ts";
+import { api, type Challenges } from "./api.ts";
 import { ChallengeDetails } from "./ChallengeDetails.tsx";
+import { isCurrent, newestFirst } from "./history.ts";
 import { PushSetup } from "./PushSetup.tsx";
 import { ReceivedCard, isLoading } from "./ReceivedCard.tsx";
 import { navigate } from "./router.ts";
-import { SendButton } from "./SendButton.tsx";
+import { SentCard, needsLink } from "./SentCard.tsx";
 import { SharingSettings } from "./SharingSettings.tsx";
 import { Spotlight, type SpotlightStep } from "./Spotlight.tsx";
 import { useTour, type TourStage } from "./tour.ts";
 
 const RELOAD_MS = 2000;
-const localDue = (dueAt: string) => formatDue(new Date(dueAt), Intl.DateTimeFormat().resolvedOptions().timeZone);
-
-const expired = (c: SentChallenge) => c.invite !== null && Date.parse(c.invite.expiresAt) <= Date.now();
-const hits = (c: SentChallenge) => c.result?.exercises.filter((r) => r.outcome === "hit").length ?? 0;
-
-function sentStatus(c: SentChallenge): string {
-  const who = c.recipient ?? c.sentTo ?? "your friend";
-  switch (c.status) {
-    case "pending":
-      if (!c.sentTo) return "Not accepted yet";
-      return expired(c) ? `${c.sentTo} didn't answer` : `Sent to ${c.sentTo}`;
-    case "queued":
-      if (c.needsSlot) return `${who} needs a free routine`;
-      return c.place && c.place > 1 ? `#${c.place} in ${who}'s queue` : `Accepted by ${who}`;
-    case "active": return `${who} is on it`;
-    case "declined": return `Declined by ${who}`;
-    case "missed": return `Missed by ${who}`;
-    case "cancelled": return "Your friend deleted their account";
-    case "hidden": return `${who} stopped sharing`;
-    case "partial": return `${who} hit ${hits(c)} of ${c.spec.exercises.length}`;
-    default: return `${who} hit every target`;
-  }
-}
 
 /** The next step for someone who hasn't sent a challenge yet, or null when there is nothing to point at. */
 function guide(c: Challenges, stage: TourStage | null, go: (stage: TourStage) => void): (SpotlightStep & { skipTo?: TourStage }) | null {
@@ -73,8 +50,6 @@ function guide(c: Challenges, stage: TourStage | null, go: (stage: TourStage) =>
   };
 }
 
-const needsLink = (c: SentChallenge) => c.status === "pending" && !c.sentTo;
-
 export function Home({ userId, units }: { userId: string; units: string }) {
   const [stage, setStage] = useTour(userId);
   const [challenges, setChallenges] = useState<Challenges>();
@@ -109,6 +84,17 @@ export function Home({ userId, units }: { userId: string; units: string }) {
   const step = challenges && !error ? guide(challenges, stage, setStage) : null;
   const firstToSend = challenges?.sent.find(needsLink)?.id;
 
+  const received = challenges?.received.filter((c) => isCurrent(c)) ?? [];
+  const sent = challenges?.sent.filter((c) => isCurrent(c)) ?? [];
+  const history = challenges
+    ? [
+        ...challenges.received.map((c) => ({ kind: "received" as const, ...c })),
+        ...challenges.sent.map((c) => ({ kind: "sent" as const, ...c })),
+      ]
+        .filter((c) => !isCurrent(c))
+        .sort(newestFirst)
+    : [];
+
   function startNew() {
     if (step?.target === "new") setStage("making");
     navigate("/new");
@@ -142,11 +128,11 @@ export function Home({ userId, units }: { userId: string; units: string }) {
           </ul>
         </section>
       )}
-      {challenges && challenges.received.length > 0 && (
+      {challenges && received.length > 0 && (
         <section aria-labelledby="received">
           <h2 id="received">For you</h2>
           <ul className="stack">
-            {challenges.received.map((c) => (
+            {received.map((c) => (
               <ReceivedCard key={c.id} challenge={c} units={units} deliveryError={challenges.deliveryError} onChange={load} />
             ))}
           </ul>
@@ -155,22 +141,33 @@ export function Home({ userId, units }: { userId: string; units: string }) {
       {challenges && (
         <section aria-labelledby="sent">
           <h2 id="sent">Made by you</h2>
-          {challenges.sent.length === 0 && <p className="empty">You haven't made a challenge yet. Your first one takes about a minute.</p>}
+          {sent.length === 0 && (
+            <p className="empty">
+              {challenges.sent.length === 0
+                ? "You haven't made a challenge yet. Your first one takes about a minute."
+                : "Nothing open right now. Your earlier challenges are in History."}
+            </p>
+          )}
           <ul className="stack">
-            {challenges.sent.map((c) => (
-              <li key={c.id} className="card">
-                <div className="heading">
-                  <h3>{c.title}</h3>
-                  <span className="tag">{sentStatus(c)}</span>
-                </div>
-                <ChallengeDetails challenge={c} units={units} />
-                {c.dueAt && c.status === "active" && <p className="small">Due {localDue(c.dueAt)}</p>}
-                {c.completedAt && <p className="small">Finished {localDue(c.completedAt)}</p>}
-                {needsLink(c) && <div data-tour={c.id === firstToSend ? "send" : undefined}><SendButton challenge={c} /></div>}
-              </li>
+            {sent.map((c) => (
+              <SentCard key={c.id} challenge={c} units={units} guided={c.id === firstToSend} onChange={load} />
             ))}
           </ul>
         </section>
+      )}
+      {challenges && history.length > 0 && (
+        <details className="history">
+          <summary><h2>History ({history.length})</h2></summary>
+          <ul className="stack">
+            {history.map((c) =>
+              c.kind === "received" ? (
+                <ReceivedCard key={c.id} challenge={c} units={units} deliveryError={challenges.deliveryError} onChange={load} />
+              ) : (
+                <SentCard key={c.id} challenge={c} units={units} onChange={load} />
+              ),
+            )}
+          </ul>
+        </details>
       )}
       <SharingSettings />
     </main>

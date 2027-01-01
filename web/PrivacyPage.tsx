@@ -5,7 +5,7 @@ export function PrivacyPage() {
     <main className="page prose">
       <p><a href="/">Workout Challenge</a></p>
       <h1>Privacy</h1>
-      <p className="muted">Last updated 30 December 2026</p>
+      <p className="muted">Last updated 2 January 2027</p>
       <p>
         Workout Challenge lets you send a friend a workout to do in Hevy. It is an independent app. It isn't made or
         endorsed by Hevy. We don't show ads, sell data or use analytics.
@@ -76,7 +76,10 @@ export function PrivacyPage() {
         You can also disconnect in Hevy, under Apps and AI plugins. We check once a day, and delete your data when a second
         check confirms it, normally within two days. By then we can no longer empty our routine, so delete it in the Hevy app.
       </p>
-      <p>Until then we keep your data for as long as you use the app, except the workout IDs mentioned above.</p>
+      <p>
+        Until then we keep your data for as long as you use the app, except the workout IDs mentioned above. You can delete a
+        challenge you made on your home page until someone accepts it.
+      </p>
 
       <h2>Your rights</h2>
       <p>You can ask us to:</p>

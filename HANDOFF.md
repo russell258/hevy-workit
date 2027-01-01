@@ -23,7 +23,8 @@ The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1�
    - ✅ `README.md` with testing steps for judges (31 Dec). Follow it once on the live app with a fresh account before submitting.
    - ✅ Screenshots for the entry (1 Jan, chosen by the owner): `screenshots/invite.png`, `create.png`, `result.png`. Real screens with sample data.
    - ✅ The accept page lists everything the sender sees, including username and progress (2 Jan). Keep it in step with `HEVY_REVIEW.md`.
-   - Not built, optional: sender can cancel or resend.
+   - ✅ History and delete (2 Jan, not live yet): finished challenges move to a collapsed "History" on the home page, results and missed ones after a day (`web/history.ts`). The sender can delete a challenge until someone accepts it. Finished ones can't be deleted, because the record is shared with the friend.
+   - Not built, optional: cancel a challenge after it was accepted, resend, hide one from your own history.
 4. **Promotion** (2 Jan): `promo/` has an 86 s film (landscape, two phones), a 33 s vertical meme, a 15 s vertical trailer, cover images and post drafts (`POSTS.md`). It's a separate Remotion project, not part of the app. **Don't post publicly before Hevy approves the app**: only 10 accounts can connect until then, and judges count.
 5. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 
