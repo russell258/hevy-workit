@@ -1,0 +1,34 @@
+{
+  "name": "workout-challenge-promo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "music": "node music.mjs",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Trailer trailer.mp4 --crf=18",
+    "cover": "remotion still src/index.ts Trailer cover.png --frame=72",
+    "capture": "node capture.mjs ../dist/web",
+    "render:film": "remotion render src/index.ts Film film.mp4 --crf=18",
+    "cover:film": "remotion still src/index.ts Film film-cover.png --frame=1725",
+    "voice": "node voice.mjs",
+    "render:meme": "remotion render src/index.ts Meme meme.mp4 --crf=18 --gl=angle",
+    "cover:meme": "remotion still src/index.ts Meme meme-cover.png --frame=112 --gl=angle"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "4.0.553",
+    "@remotion/google-fonts": "4.0.553",
+    "@remotion/media": "4.0.553",
+    "@remotion/three": "^4.0.553",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.553",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.188.0",
+    "kokoro-js": "^1.2.1",
+    "playwright-core": "^1.66.1"
+  }
+}

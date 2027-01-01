@@ -1,0 +1,4 @@
+# Made by `npm run music`, `npm run capture` and `npm run voice`
+public/*.wav
+public/shots/
+public/voice/

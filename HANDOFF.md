@@ -3,32 +3,35 @@
 Claude Code can't read the planning conversation, so this file carries its context.
 **CLAUDE.md is the source of truth for what to build.** This file explains *why*, lists open questions, and tracks setup status.
 
-## START HERE: next steps (written 30 Dec 2026, end of session 2)
-The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1–7 and 8a are built and deployed. Everything is committed and pushed up to `272e416`.
+## START HERE: next steps (updated 2 Jan 2027, end of session 3)
+The app is live at `https://hevy-workit-production.up.railway.app` and Phases 1–8 are built. Everything up to `91f0c1c` is committed and pushed. **No code is left to write before the entry**, unless the live tests find something. What remains is the owner's to-do below.
 
 **Confirmed by the owner on the live app:** login, webhook, challenge loads into Hevy, slot reuse, queue, scoring, and the free-routine prompt ("Check again", 30 Dec).
 **Not confirmed on the live app yet:** push on a real phone (on iPhone also: does Hevy login return to the installed app?), "Send to", account deletion (use `vibetrainer`, do it last).
 
-**Do next, in this order. Ask the owner before starting; Phase 8b was on hold.**
+**What was done, and what's left:**
 1. **Before the review application (around 5 Jan): bring privacy in line with the Developer Terms** (read 30 Dec, clauses 7–9).
-   - ✅ Done 30 Dec (not yet deployed): `/privacy` has the lawful bases, rights, 16+ limit, the exercise-permission note and the owner's email as contact (owner's choice). 16+ is also shown before login.
+   - ✅ Done 30 Dec, live: `/privacy` has the lawful bases, rights, 16+ limit, the exercise-permission note and the owner's email as contact (owner's choice). 16+ is also shown before login.
    - ✅ Done 30 Dec: after a disconnect, data is deleted at the second refused daily check (owner's choice), not after 7 days.
    - Requests for a copy of someone's data are answered by hand; there is no export button.
-2. ✅ Done 30 Dec (not yet deployed): the two small invite-page fixes. The sender's view names the logged-in account and offers "Log out"; the accept page says so when the routine check fails.
-3. **Phase 8b, in progress.**
-   - ✅ Demo sender and starter challenge (30 Dec, tested locally by the owner, not yet deployed): `challenges/starter.ts`. A `users` row with `hevy_user_id = 'house'`, made on first use. Sent at login to anyone without any challenge history.
+2. ✅ Done 30 Dec: the two small invite-page fixes. The sender's view names the logged-in account and offers "Log out"; the accept page says so when the routine check fails.
+3. **Phase 8b, done.**
+   - ✅ Demo sender and starter challenge (30 Dec, tested locally by the owner): `challenges/starter.ts`. A `users` row with `hevy_user_id = 'house'`, made on first use. Sent at login to anyone without any challenge history.
    - ✅ First-time guide (31 Dec): dims the page except the next thing to tap, from accepting the starter to sending a first challenge. `web/Spotlight.tsx` draws it, `web/tour.ts` remembers progress per account and device, and the steps are in `Home`, `InvitePage` and `NewChallengePage`. Elements are found by `data-tour`; keep those when changing the pages. Nobody who has already made a challenge sees it.
    - ✅ "How it works" on the invite page for people who aren't logged in (31 Dec).
    - To test on the live app: open an invite link from inside WhatsApp, Telegram and Instagram. Their built-in browsers may ask for the Hevy login again and usually can't do push. If that's a problem, add an "Open in your browser" hint.
    - ✅ `README.md` with testing steps for judges (31 Dec). Follow it once on the live app with a fresh account before submitting.
    - ✅ Screenshots for the entry (1 Jan, chosen by the owner): `screenshots/invite.png`, `create.png`, `result.png`. Real screens with sample data.
-   - Then: sender can cancel or resend (optional).
-4. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
+   - ✅ The accept page lists everything the sender sees, including username and progress (2 Jan). Keep it in step with `HEVY_REVIEW.md`.
+   - Not built, optional: sender can cancel or resend.
+4. **Promotion** (2 Jan): `promo/` has an 86 s film (landscape, two phones), a 33 s vertical meme, a 15 s vertical trailer, cover images and post drafts (`POSTS.md`). It's a separate Remotion project, not part of the app. **Don't post publicly before Hevy approves the app**: only 10 accounts can connect until then, and judges count.
+5. **Phase 9.** Full run with fresh accounts, then the owner submits. Entries are judged as submitted, so later features don't count.
 
 **Owner's to-do**
 - [x] Hevy portal checked by the owner (30 Dec): there is **no privacy URL field**, and **permissions can't be changed** without making a new app. Decision: keep the app and its `modify-exercise` permission. Say in the review application that we only read the exercise list, that the write part was for a feature we dropped, and give the privacy link there. Add a line to `/privacy` too, because the consent screen says we can change exercises and pinned notes.
-- [ ] Apply for review around 5 Jan. State plainly that a sender sees a friend's results, what consent the friend gives, and how they stop it: clause 5 needs Hevy's approval for this. The owner chose not to ask on Discord (30 Dec), so the review is where it gets decided.
-- [ ] Live tests listed above.
+- [ ] Apply for review around 5 Jan, as early as possible because promotion waits for it. The text is in `HEVY_REVIEW.md`; one `[CHECK]` is left (Railway → Postgres → Backups: is a schedule on, and how long are copies kept?). State plainly that a sender sees a friend's results, what consent the friend gives, and how they stop it: clause 5 needs Hevy's approval for this. The owner chose not to ask on Discord (30 Dec), so the review is where it gets decided.
+- [ ] Live tests listed above, on a real phone.
+- [ ] After approval: post the trailer (`promo/POSTS.md`). Submit the entry by 15 Jan either way.
 - [ ] Remove `vibetrainer` before 19 Jan 23:59 PST: duplicate accounts must not count towards Community Choice.
 
 **Competition facts (from hevyapp.com/labs and /labs/rules, 30 Dec)**
